@@ -1,0 +1,91 @@
+---
+apiVersion: sandbox.fast.io/v1alpha2
+kind: SandboxPool
+metadata:
+  name: default-pool
+  namespace: opensandbox-dataplane
+spec:
+  runtime: firecracker
+  sandboxResources:
+    cpu: "1"
+    memory: 512Mi
+    pids: 256
+  capacity:
+    poolMin: 1
+    poolMax: 2
+    bufferMin: 0
+    bufferMax: 1
+  maxSandboxesPerPod: 2
+  fastletTemplate:
+    spec:
+      containers:
+      - name: fastlet
+        # image: opensandbox/fsb-fastlet:local
+        image: sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/fsb-fastlet:release-1.3.0-rc.3
+        imagePullPolicy: IfNotPresent
+        #imagePullPolicy: Never
+        env:
+        - name: FAST_SANDBOX_RUNTIME_AGENT_SOCKET
+          value: /run/fast-sandbox/firecracker/runtime.sock
+        volumeMounts:
+        - name: agent-socket
+          mountPath: /run/fast-sandbox/firecracker
+      - name: egress
+        image: sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/egress:release-1.3.0-rc.3
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: OPENSANDBOX_EGRESS_PROFILE
+          value: "fast-sandbox"
+        - name: OPENSANDBOX_EGRESS_MODE
+          value: "dns+nft"
+        - name: OPENSANDBOX_EGRESS_VAULT_DIR
+          value: /var/lib/opensandbox-egress/vault
+        - name: OPENSANDBOX_EGRESS_POLICY_DIR
+          value: /var/lib/opensandbox-egress/policy
+        volumeMounts:
+        - name: egress-vault
+          mountPath: /var/lib/opensandbox-egress
+        - name: firecracker-state
+          mountPath: /var/lib/fast-sandbox/firecracker
+        securityContext:
+          capabilities:
+            add:
+            - NET_ADMIN
+            - NET_RAW
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+      volumes:
+      - name: agent-socket
+        hostPath:
+          path: /run/fast-sandbox/firecracker
+          type: DirectoryOrCreate
+      - name: egress-vault
+        emptyDir: {}
+      - name: firecracker-state
+        hostPath:
+          path: /var/lib/fast-sandbox/firecracker
+          type: DirectoryOrCreate
+      nodeSelector:
+        fast-sandbox.io/firecracker-node: "true"
+        # kubernetes.io/hostname: node2
+  infraComponents:
+  - name: egress
+    delivery: host-process
+    process:
+      command: ["/bin/egress"]
+      healthCheck:
+        tcpConnect: {}
+        timeoutSeconds: 10
+    endpoint:
+      protocol: HTTP
+      port: 18080
+  actionHandlers:
+  - name: egress
+    targetHTTPPort: 18080
+    hooks: [sandbox.runtime-ready, sandbox.data-plane-ready]
+
