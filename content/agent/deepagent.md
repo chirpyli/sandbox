@@ -11,6 +11,9 @@ draft: false
 
 我们需要理解Agent是如何使用Sandbox，首先要理解Agent是如何运行的。当前Agent的开发，已有非常多成熟的框架，这里我们以LangChain为例，介绍Agent是如何使用Sandbox的。
 
+> 关于DeepAgent的深入学习，可参考https://github.com/datawhalechina/deepagents-in-action
+
+
 ## LangChain技术栈
 
 在 LangChain 的技术栈中，Agent 开发被划分为三个层次。
@@ -717,7 +720,6 @@ DeepSeek HTTP JSON
 ---
 
 **参考资料：**  
-- https://github.com/datawhalechina/deepagents-in-action
 - [Agent开发的三个层次](https://datawhalechina.github.io/deepagents-in-action/pdfs/ch01-1.pdf)  
 - [Deep Agents 实战](https://datawhalechina.github.io/deepagents-in-action/)
 - [AI Agents 系统架构与实现](https://www.bilibili.com/video/BV1RjvaBeEyj/?share_source=copy_web&vd_source=99b0a39d761569961fff788a64be9022)

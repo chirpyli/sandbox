@@ -33,3 +33,7 @@ agent-sandbox完全基于k8s进行设计，为Kubernetes定义了Sandbox CRD及�
 > agent-sandbox的暂停卷级休眠，删除Pod释放算力保留PVC，恢复时重建Pod。粒度粗但实现简单可靠。
 
 
+---
+
+**参考资料：**      
+- [内核之外: 从 gVisor 到 Agent Sandbox](https://www.bilibili.com/video/BV1ScYH6oEAu/?share_source=copy_web&vd_source=99b0a39d761569961fff788a64be9022)

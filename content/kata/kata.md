@@ -337,4 +337,3 @@ Dragonball不是裸金属上的hypervisor——它是跑在 Host OS（Linux）�
 
 - 在普通 runc 容器里：整个 Pod 的容器都跑在宿主内核上，彼此只是共享若干 namespace 的进程——所以宿主机 /proc 里能看到它们的 namespace 和 cgroup（路径类似 /kubepods/.../<pod></pod>/<container></container>.scope）。
 - 在 Kata 里：Pod 的"sandbox"被实现成一台轻量 VM。Pod 内所有容器共享的是 guest 内核里的 namespace；宿主机侧只能看到那一个 shim 进程 + 一个 VM 进程，而容器真正的 namespace/cgroup 发生在 VM 内部，宿主 /proc 里完全看不到——这正是 Kata 强隔离的来源。
-
