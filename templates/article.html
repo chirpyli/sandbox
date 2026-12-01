@@ -70,5 +70,34 @@
       <span>Built with GitHub Pages</span>
     </div>
   </footer>
+
+  <script>
+    (() => {
+      document.querySelectorAll(".article-body .highlight").forEach((block) => {
+        const pre = block.querySelector("pre");
+        if (!pre || block.querySelector(".code-fold")) return;
+        const lang = (block.className.match(/language-([\w+#-]+)/) || [])[1] || "code";
+        const lines = pre.textContent.replace(/\n$/, "").split("\n").length;
+        const label = `代码：${lang}，${lines} 行`;
+
+        block.dataset.foldSummary = `${lang} · ${lines} 行`;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "code-fold";
+        button.setAttribute("aria-expanded", "true");
+        button.setAttribute("aria-label", `折叠${label}`);
+        button.innerHTML =
+          '<span class="code-fold-icon" aria-hidden="true">▾</span><span class="code-fold-text">折叠</span>';
+        button.addEventListener("click", () => {
+          const collapsed = block.classList.toggle("collapsed");
+          button.setAttribute("aria-expanded", String(!collapsed));
+          button.setAttribute("aria-label", `${collapsed ? "展开" : "折叠"}${label}`);
+          button.querySelector(".code-fold-icon").textContent = collapsed ? "▸" : "▾";
+          button.querySelector(".code-fold-text").textContent = collapsed ? "展开" : "折叠";
+        });
+        block.prepend(button);
+      });
+    })();
+  </script>
 </body>
 </html>

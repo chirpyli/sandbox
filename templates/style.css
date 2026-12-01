@@ -402,6 +402,7 @@ h1 {
 }
 
 .article-body .highlight {
+  position: relative;
   margin: 1.5em 0;
   overflow: hidden;
   border: 1px solid #d1d9e0;
@@ -414,6 +415,66 @@ h1 {
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+
+.code-fold {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #fff;
+  color: #57606a;
+  font: 12px/1.4 var(--mono);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.article-body .highlight:hover .code-fold,
+.article-body .highlight:focus-within .code-fold {
+  opacity: 1;
+}
+
+.code-fold:hover {
+  color: #0969da;
+  border-color: #0969da;
+}
+
+.code-fold:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+.article-body .highlight.collapsed {
+  padding: 8px 16px;
+  color: #6e7781;
+  font-size: 0.85rem;
+}
+
+.article-body .highlight.collapsed pre {
+  display: none;
+}
+
+.article-body .highlight.collapsed::after {
+  content: attr(data-fold-summary) "（已折叠）";
+}
+
+@media (hover: none) {
+  .code-fold { opacity: 1; }
+}
+
+@media print {
+  .code-fold { display: none; }
+  .article-body .highlight.collapsed { padding: 0; }
+  .article-body .highlight.collapsed pre { display: block; }
+  .article-body .highlight.collapsed::after { content: none; }
 }
 
 .article-body img {
