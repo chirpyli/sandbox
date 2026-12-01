@@ -18,6 +18,7 @@ draft: false
 ### 沙箱是如何抽象的
 
 在Docker运行时下，沙箱Sandbox是一个由Docker容器、label、metadata文件、可选sidecar、卷和过期定时器共同组成的逻辑资源。
+
 ```mermaid
 flowchart TB
   API["Sandbox API 模型<br/>api/schema.py"] --> SVC["SandboxService 抽象接口<br/>services/sandbox_service.py"]
@@ -32,6 +33,7 @@ flowchart TB
   LOGICAL --> T["expiration timer<br/>进程内定时器"]
 
 ```
+
 沙箱在代码中是如何被定义的呢？
 ```python
 class Sandbox(BaseModel):

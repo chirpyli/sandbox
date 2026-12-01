@@ -9,8 +9,23 @@
   <link rel="stylesheet" href="%%PREFIX%%assets/style.css">
   <link rel="stylesheet" href="%%PREFIX%%assets/highlight.css">
   <script type="module">
-    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs";
-    mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+    const sources = [
+      "https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs",
+      "https://unpkg.com/mermaid@11.17.2/dist/mermaid.esm.min.mjs",
+    ];
+    let mermaid;
+    for (const source of sources) {
+      try {
+        mermaid = (await import(source)).default;
+        break;
+      } catch (error) {
+        console.warn("mermaid load failed:", source, error);
+      }
+    }
+    if (mermaid) {
+      mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "loose" });
+      await mermaid.run();
+    }
   </script>
 </head>
 <body>
