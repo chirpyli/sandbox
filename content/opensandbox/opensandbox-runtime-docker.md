@@ -852,10 +852,61 @@ Egress是沙箱获得网络策略而非开放互联网访问的方式。它作�
 
 ![image](../assets/opensandbox/egress-control-flow.svg)
 
-创建沙箱时会启动egress sidecar。
+创建沙箱时会判断是否需要egress sidecar，即是否需要网络策略，如果需要，则创建egress sidecar，设置网络策略，并让主容器加入到egress sidecar的network namespace，而不是自己单独拥有一个 network namespace。
 
+```python
+class DockerSandboxService:  # 省略 mixin 列表
+    def _provision_sandbox(self, sandbox_id, request, created_at, expires_at, resource_limits,
+                           pvc_inspect_cache=None, auto_created_volumes=None,
+                           sandbox_env=None, egress_env=None) -> CreateSandboxResponse:
+            # ......
+            if attach_egress:
+                # egress 路径：runtime volume + token + sidecar，主容器共享 sidecar 网络
+                # NET_ADMIN 仅 sidecar 保留；forward 模式再去掉 NET_RAW
+                runtime_volume_name = f"opensandbox-runtime-{sandbox_id}"
+                auto_created_volumes = [*(auto_created_volumes or []), runtime_volume_name]
+                egress_token = generate_egress_token()
+                labels.update({
+                    SANDBOX_MANAGED_VOLUMES_LABEL: json.dumps(auto_created_volumes, separators=(",", ":")),
+                    SANDBOX_EGRESS_AUTH_TOKEN_METADATA_KEY: egress_token,
+                })
+                port_bindings = allocate([*exposed_ports, "18080"])
+                sidecar_container = self._start_egress_sidecar(
+                    sandbox_id=sandbox_id,
+                    network_policy=request.network_policy,
+                    egress_token=egress_token,
+                    host_execd_port=port_bindings["44772"][1],
+                    host_http_port=port_bindings["8080"][1],
+                    extra_port_bindings={
+                        port: binding for port, binding in port_bindings.items()
+                        if port not in {"44772", "8080"}
+                    },
+                    runtime_volume_name=runtime_volume_name,
+                    extra_env=egress_env or None,
+                )
+                network_mode = f"container:{sidecar_container.id}"
+            else:
+                # 非 egress 路径：主容器直接发布 44772/8080
+                port_bindings = allocate(exposed_ports)
+                network_mode = self.network_mode
+            set_port_labels(port_bindings)
+            host_config_kwargs = self._base_host_config_kwargs(
+                mem_limit, nano_cpus, network_mode,   # 网络策略
+                gpu_count=gpu_count, disk_quota=disk_quota,
+            )
+            if not attach_egress:
+                host_config_kwargs["port_bindings"] = normalize_port_bindings(port_bindings)
+            container_exposed_ports = None if attach_egress else exposed_ports
 
+          # 创建主容器
+            created_container = self._create_and_start_container(
+                        sandbox_id, image_uri, request.entrypoint, labels,
+                        environment, host_config_kwargs, container_exposed_ports,  # 使用加入了网络策略的 host_config_kwargs
+                        request.platform, unconfine_system_paths=isolation_requested,
+                    )
+```
 
+启动egress sidecar容器
 ```python
 
     def _start_egress_sidecar(
@@ -876,111 +927,8 @@ Egress是沙箱获得网络策略而非开放互联网访问的方式。它作�
             EGRESS_SIDECAR_LABEL: sandbox_id,
         }
 
-        egress_image = self.app_config.egress.image if self.app_config.egress else None
-        if not egress_image:
-            raise ValueError("egress.image must be configured when networkPolicy is provided.")
-        self._ensure_image_available(egress_image, None, sandbox_id)
+        egress_image = self.app_config.egress.image if self.app_config.egress 
 
-        assert (
-            self.app_config.egress is not None
-        )  # validated by ensure_egress_configured with networkPolicy, or by forward-mode config
-        egress_mode = self.app_config.egress.mode
-        sidecar_env = [
-            f"{EGRESS_MODE_ENV}={egress_mode}",
-            f"{OPENSANDBOX_EGRESS_TOKEN}={egress_token}",
-            f"{OPENSANDBOX_EGRESS_SANDBOX_ID}={sandbox_id}",
-        ]
-        # Forward mode carries no local policy (OSEP-0030).
-        if network_policy is not None:
-            policy_payload = json.dumps(network_policy.model_dump(by_alias=True, exclude_none=True))
-            sidecar_env.insert(0, f"{EGRESS_RULES_ENV}={policy_payload}")
-        if self.app_config.egress.otlp_endpoint:
-            sidecar_env.append(
-                f"{OTEL_EXPORTER_OTLP_ENDPOINT}={self.app_config.egress.otlp_endpoint}"
-            )
-        for key, value in upstream_proxy_egress_env(
-            self.app_config.egress.upstream_proxy
-        ).items():
-            sidecar_env.append(f"{key}={value}")
-        for key, value in forward_mode_egress_env(self.app_config.egress).items():
-            sidecar_env.append(f"{key}={value}")
-        if credential_proxy_enabled:
-            sidecar_env.append(f"{OPENSANDBOX_EGRESS_MITMPROXY_TRANSPARENT}=true")
-
-        if extra_env:
-            skip_keys = (
-                {OPENSANDBOX_EGRESS_MITMPROXY_TRANSPARENT} if credential_proxy_enabled else set()
-            )
-            for key, value in extra_env.items():
-                if key not in skip_keys and value is not None:
-                    sidecar_env.append(f"{key}={value}")
-
-        publish_host = self.app_config.docker.publish_host
-        sidecar_port_bindings: dict[str, tuple[str, int]] = {
-            "44772": (publish_host, host_execd_port),
-            "8080": (publish_host, host_http_port),
-        }
-        if extra_port_bindings:
-            sidecar_port_bindings.update(extra_port_bindings)
-
-        base_sidecar_host_config_kwargs: dict[str, Any] = {
-            "network_mode": BRIDGE_NETWORK_MODE,
-            "cap_add": ["NET_ADMIN"],
-            "port_bindings": normalize_port_bindings(sidecar_port_bindings),
-        }
-        sidecar_binds: list[str] = []
-        if runtime_volume_name:
-            sidecar_binds.append(
-                f"{runtime_volume_name}:{OPENSANDBOX_RUNTIME_MOUNT_PATH}:rw"
-            )
-        upstream_proxy = self.app_config.egress.upstream_proxy
-        if upstream_proxy is not None and upstream_proxy.ca_cert_path is not None:
-            sidecar_binds.append(
-                f"{upstream_proxy.ca_cert_path}:{EGRESS_UPSTREAM_EXTRA_CA_PATH}:ro"
-            )
-        if sidecar_binds:
-            base_sidecar_host_config_kwargs["binds"] = sidecar_binds
-
-        def build_sidecar_host_config(*, include_ipv6_sysctls: bool) -> Any:
-            sidecar_host_config_kwargs = dict(base_sidecar_host_config_kwargs)
-            if include_ipv6_sysctls:
-                # Optional: disable IPv6 in the shared namespace when egress.disable_ipv6 is set.
-                sidecar_host_config_kwargs["sysctls"] = {
-                    "net.ipv6.conf.all.disable_ipv6": 1,
-                    "net.ipv6.conf.default.disable_ipv6": 1,
-                    "net.ipv6.conf.lo.disable_ipv6": 1,
-                }
-            return self.docker_client.api.create_host_config(**sidecar_host_config_kwargs)
-
-        include_ipv6_sysctls = self.app_config.egress.disable_ipv6
-        sidecar_host_config = build_sidecar_host_config(include_ipv6_sysctls=include_ipv6_sysctls)
-
-        sidecar_container = None
-        sidecar_container_id: Optional[str] = None
-        try:
-            try:
-                with self._docker_operation("create egress sidecar", sandbox_id):
-                    sidecar_resp = self.docker_client.api.create_container(
-                        image=egress_image,
-                        name=sidecar_name,
-                        host_config=sidecar_host_config,
-                        labels=sidecar_labels,
-                        environment=sidecar_env,
-                        # Expose the ports that have host bindings so Docker publishes them in bridge mode.
-                        ports=[
-                            normalize_container_port_spec(p) for p in sidecar_port_bindings.keys()
-                        ],
-                    )
-            sidecar_container_id = sidecar_resp.get("Id")
-            if not sidecar_container_id:
-                raise HTTPException(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail={
-                        "code": SandboxErrorCodes.CONTAINER_START_FAILED,
-                        "message": "Docker did not return an egress sidecar container ID.",
-                    },
-                )
-            sidecar_container = self.docker_client.containers.get(sidecar_container_id)
             with self._docker_operation("start egress sidecar", sandbox_id):
                 sidecar_container.start()
             if egress_api_host_port is not None:
@@ -992,6 +940,9 @@ Egress是沙箱获得网络策略而非开放互联网访问的方式。它作�
                 )
             return sidecar_container
 ```
+
+Linux的network namespace（网络命名空间） 是一组隔离的网络资源。可以把它理解成一台“虚拟网络栈”。不同network namespace之间默认互相隔离，就像两台不同的机器；同一个 network namespace 里的进程看到的是同一套网卡、路由和防火墙规则。
+
 
 ## OpenSandbox Docker 运行时部署
 
