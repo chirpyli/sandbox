@@ -40,21 +40,25 @@
   </header>
 
   <main class="wrap article-page">
-    <article class="article">
-      <header class="article-header">
-        <p class="eyebrow">%%CATEGORY%%</p>
-        <h1>%%TITLE%%</h1>
-        <p class="article-desc">%%DESCRIPTION%%</p>
-        <div class="article-tags">%%TAGS%%</div>
-      </header>
+    <div class="article-layout">
+      <article class="article">
+        <header class="article-header">
+          <p class="eyebrow">%%CATEGORY%%</p>
+          <h1>%%TITLE%%</h1>
+          <p class="article-desc">%%DESCRIPTION%%</p>
+          <div class="article-tags">%%TAGS%%</div>
+        </header>
 
-      <details class="page-toc">
-        <summary>目录</summary>
-        %%TOC%%
-      </details>
+        <div class="article-body">%%BODY%%</div>
+      </article>
 
-      <div class="article-body">%%BODY%%</div>
-    </article>
+      <aside class="article-sidebar" aria-label="文章目录">
+        <details class="page-toc" open>
+          <summary>目录</summary>
+          %%TOC%%
+        </details>
+      </aside>
+    </div>
 
     <nav class="page-nav" aria-label="上下篇导航">
       %%PREV%%
@@ -73,6 +77,12 @@
 
   <script>
     (() => {
+      const layout = document.querySelector(".article-layout");
+      const toc = document.querySelector(".page-toc");
+      if (layout && toc) {
+        layout.classList.toggle("has-toc", Boolean(toc.querySelector("li")));
+      }
+
       document.querySelectorAll(".article-body .highlight").forEach((block) => {
         const pre = block.querySelector("pre");
         if (!pre || block.querySelector(".code-fold")) return;

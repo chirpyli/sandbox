@@ -259,7 +259,30 @@ h1 {
   padding-top: 22px;
 }
 
-.article-page { padding: 48px 0 24px; }
+.article-page {
+  width: min(1180px, 92%);
+  padding: 48px 0 24px;
+}
+
+.article-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+
+.article-layout.has-toc {
+  grid-template-columns: minmax(0, 1fr) 220px;
+}
+
+.article-sidebar { display: none; }
+
+.article-layout.has-toc .article-sidebar {
+  display: block;
+  position: sticky;
+  top: 84px;
+  align-self: start;
+}
 
 .article {
   padding: 0 0 32px;
@@ -300,30 +323,47 @@ h1 {
 }
 
 .page-toc {
-  margin-bottom: 34px;
-  padding: 12px 18px;
+  margin-bottom: 0;
+  padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: var(--surface);
+  max-height: calc(100vh - 112px);
+  overflow-y: auto;
 }
 
 .page-toc:empty,
 .page-toc > .toc:empty { display: none; }
 
 .page-toc summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   cursor: pointer;
   color: var(--accent);
   font-size: 0.9rem;
   font-weight: 600;
+  list-style: none;
 }
 
+.page-toc summary::-webkit-details-marker { display: none; }
+
+.page-toc summary::after {
+  content: "▾";
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+
+.page-toc:not([open]) summary::after { content: "▸"; }
+
 .page-toc .toc ul {
-  margin: 12px 0 2px;
-  padding-left: 1.4em;
+  margin: 10px 0 0;
+  padding-left: 1.2em;
 }
 
 .page-toc .toc a {
   color: var(--muted);
+  font-size: 0.86rem;
   text-decoration: none;
 }
 
@@ -581,6 +621,13 @@ h1 {
 
 .back-home { margin-top: 32px; }
 .back-home a { text-decoration: none; }
+
+@media (max-width: 900px) {
+  .article-layout,
+  .article-layout.has-toc { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .article-layout.has-toc .article-sidebar { position: static; order: -1; }
+  .page-toc { max-height: none; }
+}
 
 @media (max-width: 560px) {
   .hero-inner { padding: 60px 0 48px; }

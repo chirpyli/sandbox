@@ -305,7 +305,7 @@ flowchart LR
 - `docker` -> `DockerSandboxService`
 - `kubernetes` -> `CompositeSandboxService`，它结合了 `KubernetesSandboxService`（由 BatchSandbox 或 agent-sandbox 提供方支撑）与用于基于模板的 microVM 执行的 `FastSandboxService`。
 
-顶层 `runtime.type` 配置项严格保持为 `docker` 或 `kubernetes`。所有实现都满足相同的 `SandboxService` 接口，从而保持 API 路由轻薄，并把行为委派给服务。在 Kubernetes 模式下，`CompositeSandboxService` 会检查创建请求：指定 `templateId` 的请求分发到 `FastSandboxService`，而指定 `image` 或 `snapshotId` 的容器请求分发到 `KubernetesSandboxService`。对现有沙箱的操作按其 ID 前缀路由（以 `fsb-` 开头的 ID 路由到 `FastSandboxService`）。运行时相关的细节都留在服务边界之内。
+顶层 `runtime.type` 配置项严格保持为 `docker` 或 `kubernetes`。所有实现都满足相同的 `SandboxService` 接口，从而保持 API 路由轻薄，并把行为委派给服务。在 Kubernetes 模式下，`CompositeSandboxService` 会检查创建请求：指定 `templateId` 的请求分发到 `FastSandboxService`，`image`和普通容器快照走`KubernetesSandboxService`，由`FastSandbox`产生的快照，即使请求里是`snapshotId`，也会走`FastSandboxService`。对现有沙箱的操作按其 ID 前缀路由（以 `fsb-` 开头的 ID 路由到 `FastSandboxService`）。运行时相关的细节都留在服务边界之内。
 
 创建Sandbox控制流：
 
