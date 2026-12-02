@@ -1,5 +1,13 @@
+---
+title: OpenSandbox 控制台
+slug: web-console
+description: OpenSandbox 开发者控制台：React SPA + FastAPI BFF，提供租户与管理员的 sandbox 管理、日志、终端与平台状态视图。
+category: opensandbox
+order: 120
+draft: false
+---
 
-# 控制台
+# OpenSandbox 控制台
 
 `console` 是 OpenSandbox 的**开发者控制台**，用于通过 Web UI 管理 sandbox，而不是直接调用 SDK 或修改 Lifecycle API。
 

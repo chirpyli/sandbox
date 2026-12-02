@@ -1,4 +1,10 @@
 ---
+title: OpenSandbox核心组件——opensandbox-controller-manager
+slug: opensandbox-controller-manager
+description: 该 controller 是支撑容器沙箱的 Kubernetes operator。它持续 watch 三个自定义资源，并将它们转化为运行中的沙箱，具备 pod 级调度、用于恒定时间交付的预热池、可选的任务编排以及基于快照的 pause/r…
+category: opensandbox
+order: 100
+draft: false
 ---
 
 # OpenSandbox核心组件——opensandbox-controller-manager
@@ -7,6 +13,9 @@
 ![image](../assets/opensandbox/operator-model.svg)
 
 > 核心：负责把生命周期server创建的自定义资源转化为实际运行的Sandbox Pod，并提供预热池等能力。
+
+当`runtime.type = "kubernetes"`且`kubernetes.workload_provider = "batchsandbox"`时，`opensandbox-server`中的`BatchSandboxProvider`负责创建`BatchSandbox` CR；`opensandbox-controller-manager`中的`BatchSandboxReconciler` watch 该 CR 并将其调谐为实际`Sandbox Pod`，同时`PoolReconciler` 和`SandboxSnapshot reconciler` 分别负责预热池与快照资源。
+
 
 #### 顶层设计
 controller manager 运行三个 reconciler，每个自定义资源对应一个。它们都遵循标准的 Kubernetes 模式：watch 期望状态，将其与观察到的 pod 做 diff，并通过幂等操作收敛。
