@@ -1,8 +1,12 @@
 ---
-
-
+title: OpenSandbox核心组件——Lifecycle server
+slug: opensandbox-server
+description: Lifecycle server，生命周期服务器是一个 FastAPI 应用。它负责请求校验、API key 认证、服务器配置、生命周期编排、端点格式化、诊断以及服务器管理的持久化。部署时对应的是opensandbox-server。面向用…
+category: opensandbox
+order: 100
+draft: false
 ---
-# OpenSandbox核心组件——Fast API Lifecycle server
+# OpenSandbox核心组件——Lifecycle server
 
 Lifecycle server，生命周期服务器是一个 FastAPI 应用。它负责请求校验、API key 认证、服务器配置、生命周期编排、端点格式化、诊断以及服务器管理的持久化。部署时对应的是opensandbox-server。面向用户，负责处理用户通过SDK后cli等方式发起的创建沙箱模板/沙箱/快照等请求。
 
@@ -93,7 +97,189 @@ gateway.route.mode = "header"
 
 OpenSandbox将secure runtime在server级别配置，该server上的所有Sandbox都会透明的使用它。隔离能力由基础设施决策，用户无需进行配置。OpenSandbox支持部署多个不同配置的opensandbox-server，每个server可以配置不同的secure runtime。用户可选择连接不同的opensandbox-server使用不同隔离能力的基础设施。
 
-### opensandbox_server结构
+### opensandbox_server结构qing件——Lifecycle server
+
+slug
+
+opensandbox-serve
+
+descriptio
+
+Lifecycle server，生命周期服务器是一个 FastAPI 应用。它负责请求校验、API key 认证、服务器配置、生命周期编排、端点格式化、诊断以及服务器管理的持久化。部署时对应的是opensandbox-server。面向用
+
+categor
+
+opensandbo
+
+orde
+
+10
+
+draf
+
+fals
+
+OpenSandbox核心组件——Lifecycle serve
+
+Lifecycle server，生命周期服务器是一个 FastAPI 应用。它负责请求校验、API key 认证、服务器配置、生命周期编排、端点格式化、诊断以及服务器管理的持久化。部署时对应的是opensandbox-server。面向用户，负责处理用户通过SDK后cli等方式发起的创建沙箱模板/沙箱/快照等请求
+
+
+
+sh
+
+postgres$ kubectl get pods -n opensandbox-system
+
+NAME                                              READY   STATUS    RESTARTS      AG
+
+fast-sandbox-controller-5694d9499b-c89jw          1/1     Running   1 (57m ago)   40
+
+firecracker-runtime-7bpxp                         2/2     Running   4 (13h ago)   20
+
+firecracker-runtime-7fjpg                         2/2     Running   2 (57m ago)   20
+
+firecracker-runtime-9lffk                         2/2     Running   2 (13h ago)   20
+
+firecracker-runtime-tz5zt                         2/2     Running   2 (57m ago)   20
+
+opensandbox-controller-manager-646fd5bc6f-62n9f   1/1     Running   6 (57m ago)   40
+
+opensandbox-ingress-gateway-84bf86dbc7-cf2nq      1/1     Running   2 (56m ago)   23
+
+opensandbox-ingress-gateway-84bf86dbc7-tn7vj      1/1     Running   1 (57m ago)   23
+
+opensandbox-server-6498585c9b-5p5zs               1/1     Running   5 (54m ago)   17h    # lifecycle serve
+
+在OpenSandbox中的位
+
+
+
+
+
+生命周期管理（橙色箭头）：应用、Agent 和运维人员向 FastAPI 生命周期服务器发送生命周期请求（创建、列出、续期、暂停、恢复或删除沙箱，以及管理快照和模板）。服务器持久化元数据，并将资源开通与编排委派给配置的运行时后
+
+
+
+opensandbox-server
+
+关键配
+
+具体配置可参考源码文档：OpenSandbox/server/configuration.md
+
+
+
+进入opensandbox-server Pod，配置路径/etc/opensandbox/config.toml
+
+
+
+root@opensandbox-server-6498585c9b-5p5zs:/etc/opensandbox# cat config.to
+
+具体配置如下
+
+
+
+[serve
+
+host = "0.0.0.0
+
+port = 8
+
+api_key = "
+
+
+
+[lo
+
+level = "INFO
+
+
+
+# 运行时服务选择， docker/kubernetes二
+
+[runtime
+
+type = "kubernetes
+
+execd_image = "sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/execd:release-1.3.0-rc.3
+
+
+
+# kubernetes运
+
+[kubernetes
+
+kubeconfig_path = "
+
+namespace = "opensandbox-dataplane
+
+informer_resync_seconds = 30
+
+informer_watch_timeout_seconds = 6
+
+workload_provider = "batchsandbox"  # 当前合法值只有batchsandbox, agent-sandbo
+
+batchsandbox_template_file = "/etc/opensandbox/example.batchsandbox-template.yaml
+
+fastpath_endpoint = "fast-sandbox-fastpath.opensandbox-system.svc:9090
+
+fastpath_resource_pool = "default-pool
+
+
+
+[egres
+
+image = "sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/egress:release-1.3.0-rc.3
+
+mode = "dns+nft
+
+
+
+[stor
+
+type = "postgresql
+
+
+
+[store.postgresq
+
+min_pool_size = 
+
+max_pool_size = 1
+
+snapshot_recovery_interval_seconds = 1
+
+
+
+# 隔离运
+
+# 这个配置仅影响batchsandbox, agent-sandbox，等同于配置kubernetes的pod.spec.runtimeClassNam
+
+# FastSandbox不受影响，由SandboxPool.spec.runtime 决定
+
+[secure_runtime
+
+type = "kata"  # 默认值""(runc)， 合法值gvisor,kata,firecracker
+
+k8s_runtime_class = "kata-dragonball"  # 	Kubernetes 模式下写入 pod.spec.runtimeClassNam
+
+
+
+[ingres
+
+mode = "gateway
+
+
+
+gateway.address = "192.168.232.128:3188
+
+gateway.route.mode = "header
+
+OpenSandbox将secure runtime在server级别配置，该server上的所有Sandbox都会透明的使用它。隔离能力由基础设施决策，用户无需进行配置。OpenSandbox支持部署多个不同配置的opensandbox-server，每个server可以配置不同的secure runtime。用户可选择连接不同的opensandbox-server使用不同隔离能力的基础设施
+
+
+
+opensandbox_server结构qineige。"0""s]e ]。e行时501l]"e]""s]"""x00""]行时""]选一"g]"0"r]：ml：置介绍端。￼置rhhhhhhhhE
+
+￼。ret0rxy…nr
 
 关键包：
 
@@ -557,6 +743,7 @@ docker运行时，`DockerSandboxService`实现了`SandboxService`的所有方法
 具体可参考[OpenSandbox Docker运行时工作原理](https://chirpyli.github.io/sandbox/articles/opensandbox-runtime-docker/)
 
 #### CompositeSandboxService
+
 `CompositeSandboxService`由`KubernetesSandboxService`和`FastSandboxService`组成，它实现了`SandboxService`的所有方法。当沙箱ID以`fsb-`开头时，使用`FastSandboxService`，否则使用`KubernetesSandboxService`。
 
 ```python
@@ -598,6 +785,7 @@ class CompositeSandboxService(SandboxService, ExtensionService):
 ```
 
 需要注意边界，对于opensandbox-server，创建沙箱流程：
+
 - workload_provider=batchsandbox： 会创建`BatchSandbox` CR，通过k8s client SDK发送到k8s集群。后续创建交给opensandbox-controller。opensandbox-server只负责生命周期部分，`BatchSandbox`的CR创建由opensandbox-controller去调谐完成。
 - workload_provider=agent-sandbox： 会创建`Sandbox` CR，通过k8s client SDK发送到k8s集群。后续创建交给agent-sandbox（具体为agent-sandbox-controller）。opensandbox-server只负责生命周期部分，`Sandbox`的CR创建由agent-sandbox控制器agent-sandbox-controller去调谐完成。
 - FastSandbox路径：opensandbox-server通过`FastPathClient gRPC`将`SandboxTemplate`发送到FastSandbox。具体沙箱的创建由FastSandbox完成。
@@ -606,12 +794,13 @@ class CompositeSandboxService(SandboxService, ExtensionService):
 
 `KubernetesSandboxService`是OpenSandbox的Kubernetes控制面运行时实现。它把统一的`SandboxService`生命周期语义翻译成Kubernetes CR/Pod/PVC/Service等操作。
 
-
 对KubernetersSandboxService，允许两种不同的workload。
+
 - BatchSandbox  （OpenSandbox实现）
-- AgentSandbox   (agent-sandbox开源项目实现) 
+- AgentSandbox   (agent-sandbox开源项目实现)
 
 当然，这里抽象了`WorkloadProvider`，`BatchSandboxProvider`以及`AgentSandboxProvider`是`WorkloadProvider`的具体实现。
+
 ```python
 # workload provider类型
 PROVIDER_TYPE_BATCHSANDBOX = "batchsandbox"   
@@ -679,17 +868,16 @@ flowchart TB
 
 ```
 
-
-
-
-
 需要配置：
+
 ```toml
 # kubernetes运行时
 [kubernetes]
 workload_provider = "batchsandbox"  # 当前合法值只有batchsandbox, agent-sandbox
 ```
+
 对应源码：
+
 ```python
 class KubernetesSandboxService(
     K8sDiagnosticsMixin, K8sStartupDiagnosticsMixin, SandboxService, ExtensionService
@@ -704,7 +892,7 @@ class KubernetesSandboxService(
         self.workload_provider = create_workload_provider(
                 provider_type=provider_type,
                 k8s_client=self.k8s_client,
-                app_config=self.app_config)      
+                app_config=self.app_config)    
 
 def create_workload_provider(
     provider_type: str | None,
@@ -720,7 +908,9 @@ def create_workload_provider(
 
     return provider_class(k8s_client)
 ```
+
 创建沙箱`create_sandbox`：
+
 ```python
 class KubernetesSandboxService(
     K8sDiagnosticsMixin, K8sStartupDiagnosticsMixin, SandboxService, ExtensionService
@@ -785,12 +975,13 @@ class KubernetesSandboxService(
                     platform=request.platform,
                 )
 ```
+
 前面是准备工作，具体创建由`workload_provider.create_workload`完成：
 
 ###### BatchSandboxProvider
 
-
 具体的沙箱创建逻辑在`BatchSandboxProvider.create_workload`中：
+
 ```python
 class BatchSandboxProvider(WorkloadProvider):
     def create_workload(
@@ -891,7 +1082,7 @@ class BatchSandboxProvider(WorkloadProvider):
             image_pull_policy=self.image_pull_policy,
             resource_requests=resource_requests or None,
         )
-        
+      
         containers = [_container_to_dict(main_container)]
         pod_volumes = [
             {
@@ -1037,6 +1228,7 @@ class BatchSandboxProvider(WorkloadProvider):
 ```
 
 从预热池中领Sandbox，以此种方式创建Sandbox。定义好`BatchSandbox`，剩下的交给opensandbox-controller去完成调谐，创建底层资源等。
+
 ```python
 class BatchSandboxProvider(WorkloadProvider):
     def _create_workload_from_pool(
@@ -1083,7 +1275,7 @@ class BatchSandboxProvider(WorkloadProvider):
             plural=self.plural,
             body=runtime_manifest,
         )
-        
+      
         return {
             "name": created["metadata"]["name"],
             "uid": created["metadata"]["uid"],
@@ -1095,6 +1287,7 @@ class BatchSandboxProvider(WorkloadProvider):
 创建沙箱的过程，opensandbox-server负责到构建`BatchSandbox` CR，通过k8s client客户端发送到k8s，剩下的交给opensandbox-controller控制器去完成调谐，创建底层资源等。可参考[OpenSandbox核心组件——opensandbox-controller-manager](https://chirpyli.github.io/sandbox/articles/opensandbox-controller-manager/)
 
 ###### AgentSandbox
+
 OpenSandbox支持agent-sandbox作为`workload_provider`。需要注意的是，OpenSandbox中使用agent-sandbox作为`workload_provider`时，不支持预热池，即不支持从`SandboxWarmPool`中申领沙箱，申领沙箱需要`SandboxClaim`，而OpenSandbox中仅支持冷启动模式创建沙箱。如果需要预热池，则需要使用`BatchSandbox`作为`workload_provider`。
 
 ```python
@@ -1188,20 +1381,22 @@ class AgentSandboxProvider(WorkloadProvider):
             namespace=namespace,
             plural=self.plural,
             body=sandbox,
-        )        
+        )      
 ```
 
 后续agent-sandbox创建沙箱的具体过程请参考[agent-sandbox核心原理](https://chirpyli.github.io/sandbox/articles/agent-sandbox-core-design/)
 
 ###### execd注入机制
+
 需要注意的是kubernetes路径，execd注入机制与docker运行时注入机制不同，但最终运行形态基本一致：两者都会把execd、bootstrap.sh等文件放到`/opt/opensandbox`，再由bootstrap.sh启动用户进程。
 
-| 路径 | 注入机制 | 关键点 |
-| --- | --- | --- |
-| Docker运行时 | server 端命令式文件注入 | 先 `create_container`，再通过 Docker API `put_archive` 把文件写进已创建但尚未启动的容器，最后 `start()` |
-| Kubernetes路径（KubernetesSandboxService） | initContainer + 共享卷 | Pod 中声明 `execd-installer` initContainer，把 execd 镜像里的文件复制到 `emptyDir`，主容器挂载该卷后启动 |
+| 路径                                       | 注入机制                | 关键点                                                                                                        |
+| ------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Docker运行时                               | server 端命令式文件注入 | 先 `create_container`，再通过 Docker API `put_archive` 把文件写进已创建但尚未启动的容器，最后 `start()` |
+| Kubernetes路径（KubernetesSandboxService） | initContainer + 共享卷  | Pod 中声明 `execd-installer` initContainer，把 execd 镜像里的文件复制到 `emptyDir`，主容器挂载该卷后启动  |
 
 `KubernetesSandboxService`模式下，execd注入核心是通过共享卷实现的，即在此种情况下沙箱Sandbox底层负载是Pod，Pod中声明 `execd-installer` initContainer，把 execd 镜像里的文件复制到 `emptyDir`，主容器挂载该卷后启动。所以initContainer写进去的文件，主容器可以直接看到并执行：
+
 ```
 initContainer 写 /opt/opensandbox/execd
         ↓ 同一个 emptyDir
@@ -1209,7 +1404,9 @@ initContainer 写 /opt/opensandbox/execd
 ```
 
 **Kubernetes路径：**
+
 - Pod 声明 `opensandbox-bin` 的 `emptyDir`，initContainer 和主容器都挂载到 `/opt/opensandbox`：`batchsandbox_provider.py:440-479`
+
 ```python
     def create_workload(
         self,
@@ -1250,7 +1447,9 @@ initContainer 写 /opt/opensandbox/execd
             "restartPolicy": self._template_restart_policy() or "Never",
         }
 ```
+
 - initContainer `execd-installer` 使用 `execd_image`，把 `execd`、`bootstrap.sh`、可选的 `bwrap`、`opensandbox-session-gate`、`opensandbox-launcher` 复制到 `/opt/opensandbox`：`provider_common.py:121-168`
+
 ```python
 def _build_execd_init_container(
     execd_image: str,
@@ -1302,8 +1501,8 @@ def _build_execd_init_container(
     )
 ```
 
-
 - 主容器命令是 `/opt/opensandbox/bootstrap.sh + entrypoint`：`provider_common.py:231-239`
+
 ```python
 def _build_main_container(
     image_spec: ImageSpec,
@@ -1337,15 +1536,14 @@ def _build_main_container(
     )
 ```
 
-
 > `V1Container`：是Kubernetes Python client中的容器定义模型，对应Pod spec里的一个container / initContainer条目。
 
 > Pod里的`Volume`是Pod级别定义的，但不会自动出现在所有容器中；只有声明了对应`volumeMounts`的容器才能挂载并共享它。
 
-
-
 ##### FastSandboxService
+
 把OpenSandbox的统一Sandbox API翻译成fast-sandbox FastPath v2 gRPC操作，并通过Kubernetes CR informer把异步收敛后的运行状态反向映射回 OpenSandbox。
+
 ```mermaid
 flowchart TB
     Client["OpenSandbox API Client"]
@@ -1407,7 +1605,9 @@ flowchart TB
     class FastPath,SandboxCR,Fastlet,Egress ext;
 
 ```
+
 创建沙箱：
+
 ```python
 class FastSandboxService(SandboxService, ExtensionService):
     async def create_sandbox(self, request: CreateSandboxRequest) -> CreateSandboxResponse:
@@ -1426,14 +1626,16 @@ class FastSandboxService(SandboxService, ExtensionService):
     def _create_sandbox_sync(self, request: CreateSandboxRequest) -> CreateSandboxResponse:
         try:
             rpc_started = time.perf_counter()
-            timeout_ms = int(self._k8s.fastpath_wait_ready_seconds * 1000)        
+            timeout_ms = int(self._k8s.fastpath_wait_ready_seconds * 1000)      
             if rootfs_request is not None:
                 response = self._fastpath.create_rootfs_sandbox(rootfs_request, wait_timeout_millis=timeout_ms)
             else:
-                response = self._fastpath.create_sandbox(create_request, wait_timeout_millis=timeout_ms)        
+                response = self._fastpath.create_sandbox(create_request, wait_timeout_millis=timeout_ms)      
 
 ```
+
 发送创建沙箱gRPC请求到fast-sandbox-controller：
+
 ```python
 class FastPathClient:
     def create_sandbox(
@@ -1452,15 +1654,13 @@ class FastPathClient:
 
 ```
 
-
 ## 持久化数据库
+
 opensandbox-server使用PostgreSQL（SQLite亦可）作为持久化数据库，核心是保存模板以及快照的元数据信息。
 
 创建沙箱需要先判断沙箱模板或快照在是否可用。所以需要opensandbox-server能够查询模板和快照的元信息。
 
 创建模板是异步的，返回`Pending`，，后续由watch把CR状态同步回数据库，用户轮询API看到`Succeeded`或`Failed`。
-
-
 
 ## 可选功能扩展
 
@@ -1558,12 +1758,15 @@ class AccessRenewController:
 空闲自动暂停：空闲fast-sandbox自动暂停，对显式声明`lifecycle.idlePolicy`的fast-sandbox，在空闲超过阈值后自动暂停，降低资源占用。
 
 opensandbox-server把idle策略写入Sandbox CR的保留annotation；把 `activity`活动记录写入Redis；sweeper周期性读取CR中的策略和Redis 中的活动时间，然后判断是否应该暂停。
+
 ```yaml
 metadata:
   annotations:
     sandbox.opensandbox.io/idle-policy: '{"idleTimeoutSeconds":300,"onIdle":"pause","wakeOnAccess":true}'
 ```
+
 启用条件：`automation.idle_pause.enabled=true`，Kubernetes + fsb 后端。仅限fast sandbox使用，Docker运行时以及BatchSandbox不支持。
+
 ```toml
 # opensandbox-server中需要启用空闲自动暂停
 [automation.idle_pause]
@@ -1579,6 +1782,7 @@ lock_ttl_seconds = 30
 ```
 
 首先判断沙箱是否空闲达到一定阈值，如果判断达到一定阈值，则调用`FastPathClient.pause_sandbox`执行空闲暂停。
+
 ```python
 class FastPathPauseExecutor:
     def __init__(self, client: FastPathClient):
@@ -1602,16 +1806,18 @@ class FastPathPauseExecutor:
 #### 如何判断沙箱空闲了多久呢？
 
 每个沙箱在Redis中最多有两类时间记录:
-|记录	|含义|
-|--|--|
-activity	|最后一次被观察到活动的时间，Unix 毫秒
-tombstone|	第一次发现“activity 缺失”的时间，Unix 毫秒
+
+| 记录      | 含义                                         |
+| --------- | -------------------------------------------- |
+| activity  | 最后一次被观察到活动的时间，Unix 毫秒        |
+| tombstone | 第一次发现“activity 缺失”的时间，Unix 毫秒 |
 
 `activity`不是心跳，而是外部观察结果，来源包括ingress访问、创建沙箱、恢复沙箱等。没有`activity`记录不等于空闲，只表示未知，所以有了`tombstone`。tombstone 的作用是：从第一次观察到“未知状态”开始，重新启动一个完整的空闲观察窗口。这样最坏情况只是延迟一次暂停，而不会把仍然活跃的沙箱误暂停。
 
 `sandbox.opensandbox.io/idle-policy`中的`idleTimeoutSeconds`是每个沙箱自己的阈值，不是全局固定值；没有声明策略的沙箱永远不会被自动暂停。
 
 每个沙箱在创建时通过`lifecycle.idlePolicy.idleTimeoutSeconds`单独声明。
+
 ```sh
 {
   "templateId": "tpl_2f0c...",
@@ -1629,15 +1835,17 @@ tombstone|	第一次发现“activity 缺失”的时间，Unix 毫秒
 判断状态：
 当前时间为`now`，阈值为`T`：
 
-| 情况 | 判定 |
-| --- | --- |
-| `activity` 存在，且 `now - activity >= T` | `IDLE` |
-| `activity` 不存在，`tombstone` 存在，且 `now - tombstone >= T` | `IDLE` |
-| 两者都不存在 | `UNKNOWN`，创建 `tombstone`，本轮不暂停 |
-| `activity` 和 `tombstone` 同时存在 | `activity` 优先，清除 `tombstone` |
+| 情况                                                                 | 判定                                        |
+| -------------------------------------------------------------------- | ------------------------------------------- |
+| `activity` 存在，且 `now - activity >= T`                        | `IDLE`                                    |
+| `activity` 不存在，`tombstone` 存在，且 `now - tombstone >= T` | `IDLE`                                    |
+| 两者都不存在                                                         | `UNKNOWN`，创建 `tombstone`，本轮不暂停 |
+| `activity` 和 `tombstone` 同时存在                               | `activity` 优先，清除 `tombstone`       |
 
 ##### 创建沙箱
+
 `FastSandboxService.create_sandbox()`:
+
 1. `_validated_idle_policy_annotation(request)`校验`lifecycle.idlePolicy`。
 2. `validate_idle_policy()`检查timeout、probe、activity TTL 边界。
 3. `idle_policy_to_annotation()` 转成 CR annotation。
@@ -1653,10 +1861,10 @@ tombstone|	第一次发现“activity 缺失”的时间，Unix 毫秒
 ##### 恢复沙箱
 
 `FastSandboxService.resume_sandbox()`：
+
 1. 调用`FastPathClient.resume_sandbox()`。
 2. 成功后调用`_record_activity(sandbox_id)`。
 3. 让空闲时钟从 resume 状态转换重新开始，避免旧 activity key 或 tombstone 导致立即暂停。
-
 
 ##### activity写入链路
 
@@ -1674,6 +1882,7 @@ FastSandboxService._record_activity()
 ### 多租户
 
 OpenSandbox多租户依赖Kubernetes namespace机制，所以kubernetes运行时支持多租户，docker运行时不支持。多租户的核心是k8s namespace。多租户共用一套OpenSandbox集群，每个租户有自己的namespace，每个租户拥有独立的API key。opensandbox-server通过不同的API key来区分不同的租户，在各自的namespace中创建沙箱等资源。
+
 ```
 同一个 opensandbox-server
         │
@@ -1686,6 +1895,7 @@ OpenSandbox多租户依赖Kubernetes namespace机制，所以kubernetes运行时
 需要注意的是，opensandbox-server不会自动帮租户创建namespace。需要集群管理员先创建`kubectl create namespace sandbox-a`。然后 opensandbox-server只是根据API Key决定把租户沙箱创建到对应namespace 里。
 
 opensandbox-server的config.toml中增加`tenants`配置：
+
 ```toml
 [server]
 host = "0.0.0.0"
@@ -1711,13 +1921,16 @@ kubeconfig_path = "~/.kube/config"
 [tenants]
 provider = "file" # file provider
 ```
+
 file provider 默认从以下位置读取：
+
 - SANDBOX_TENANTS_CONFIG_PATH 环境变量指定路径
 - ~/.opensandbox/tenants.toml
 
 文件每2秒轮询一次，修改后无需重启opensandbox-server。文件删除后所有租户 Key 会立即失效。
 
 tenants.toml配置示例：
+
 ```toml
 [[tenants]]
 name = "team-alpha"
@@ -1734,4 +1947,3 @@ api_keys = [
   "sk-beta-key-1"
 ]
 ```
-
