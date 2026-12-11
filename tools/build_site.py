@@ -55,20 +55,20 @@ PREFIX = "../../"
 
 CATEGORY_LABELS = {
     "overview": "总览",
+    "opensandbox": "OpenSandbox",
     "agent-sandbox": "Agent Sandbox",
     "kata": "Kata Containers",
     "vm": "虚拟化",
     "cubesandbox": "CubeSandbox",
-    "opensandbox": "OpenSandbox",
     "substrate": "Substrate",
 }
 CATEGORY_ORDER = [
     "overview",
+    "opensandbox",
     "agent-sandbox",
     "kata",
     "vm",
     "cubesandbox",
-    "opensandbox",
     "substrate",
 ]
 

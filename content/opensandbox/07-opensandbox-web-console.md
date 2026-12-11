@@ -3,7 +3,7 @@ title: OpenSandbox 控制台
 slug: web-console
 description: OpenSandbox 开发者控制台：React SPA + FastAPI BFF，提供租户与管理员的 sandbox 管理、日志、终端与平台状态视图。
 category: opensandbox
-order: 120
+order: 7
 draft: false
 ---
 

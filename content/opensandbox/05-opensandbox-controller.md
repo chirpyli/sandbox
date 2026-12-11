@@ -3,7 +3,7 @@ title: OpenSandbox核心组件——opensandbox-controller-manager
 slug: opensandbox-controller-manager
 description: 该 controller 是支撑容器沙箱的 Kubernetes operator。它持续 watch 三个自定义资源，并将它们转化为运行中的沙箱，具备 pod 级调度、用于恒定时间交付的预热池、可选的任务编排以及基于快照的 pause/r…
 category: opensandbox
-order: 100
+order: 5
 draft: false
 ---
 
