@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1100" viewBox="0 0 1440 1100" role="img" aria-labelledby="title description">
+  <title id="title">Fast Sandbox：Kubernetes 上的 Firecracker microVM</title>
+  <desc id="description">OpenSandbox Server 连接到 Fast Sandbox Fast-Path 以进行放置和直接创建。Kubernetes CRD 持久化意图，Reconciler 收敛生命周期和 Pool 容量。KVM 工作节点上一个预热的 Fastlet Pod 承载多个隔离的 Firecracker microVM。应用流量经过 OpenSandbox Ingress 和 Fastlet Proxy。SandboxTemplate 构建器将可复用的 Snapshot 发布到 Artifact 存储；Snapshot 分发将 P2P 缓存与 OverlayBD 和 ublk Snapshot 按需加载组合在一起。</desc>
+  <defs>
+    <marker id="control-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="traffic-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#13876c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="artifact-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#af6c16" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #152b45; }
+      .headline { font-size: 42px; font-weight: 700; }
+      .subtitle { font-size: 23px; fill: #526277; }
+      .group-title { font-size: 27px; font-weight: 650; }
+      .title { font-size: 26px; font-weight: 650; }
+      .note { font-size: 20px; fill: #526277; }
+      .vm-title { font-size: 22px; font-weight: 650; }
+      .vm-note { font-size: 19px; fill: #3c6559; }
+      .edge-label { font-size: 20px; font-weight: 550; }
+      .control { fill: none; stroke: #2563eb; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; marker-end: url(#control-arrow); }
+      .traffic { fill: none; stroke: #13876c; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; marker-end: url(#traffic-arrow); }
+      .artifact { fill: none; stroke: #af6c16; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; marker-end: url(#artifact-arrow); }
+      .control-label { fill: #2563eb; }
+      .traffic-label { fill: #13876c; }
+      .artifact-label { fill: #95601c; }
+    </style>
+  </defs>
+  <rect width="1440" height="1100" fill="#ffffff"/>
+
+  <text x="64" y="62" class="headline">Fast Sandbox</text>
+  <text x="64" y="94" class="subtitle">Kubernetes 容量。Firecracker 隔离。基于 Snapshot 的启动。</text>
+  <rect x="64" y="310" width="1312" height="602" rx="14" fill="#f7fafe" stroke="#b6cbe0" stroke-width="1.6"/>
+  <text x="88" y="348" class="group-title">Kubernetes</text>
+  <rect x="88" y="374" width="660" height="422" rx="10" fill="#ffffff" stroke="#d2deea" stroke-width="1.6"/>
+  <text x="112" y="414" class="group-title">Fast Sandbox 控制面</text>
+  <text x="112" y="448" class="note">也支持独立的 API / SDK</text>
+  <rect x="800" y="374" width="552" height="514" rx="10" fill="#f0f6fa" stroke="#bacfdd" stroke-width="1.6"/>
+  <text x="824" y="413" class="group-title">KVM 工作节点</text>
+  <rect x="824" y="448" width="504" height="342" rx="10" fill="#ffffff" stroke="#9eb9c8" stroke-width="1.6"/>
+  <text x="844" y="480" class="group-title">预热的 Fastlet Pod</text>
+  <path d="M 189 160 V 128 H 1173 V 160" class="traffic"/>
+  <text x="746" y="116" class="edge-label traffic-label">exec / 文件 / 应用流量</text>
+  <path d="M 314 208 H 400" class="control"/>
+  <text x="343" y="196" class="edge-label control-label">API</text>
+  <path d="M 562 256 V 500" class="control"/>
+  <text x="581" y="292" class="edge-label control-label">生命周期</text>
+  <path d="M 1173 256 V 448 H 1198 V 500" class="traffic"/>
+  <text x="1190" y="294" class="edge-label traffic-label">HTTP / SSE / WS</text>
+  <path d="M 724 541 H 846" class="control"/>
+  <text x="764" y="526" class="edge-label control-label">创建</text>
+  <path d="M 404 541 H 237 V 650" class="control"/>
+  <text x="133" y="606" class="edge-label control-label">持久化意图</text>
+  <path d="M 362 711 H 444" class="control"/>
+  <text x="374" y="696" class="edge-label control-label">监听</text>
+  <path d="M 724 711 H 786 V 568 H 846" class="control" stroke-dasharray="7 6"/>
+  <text x="699" y="630" class="edge-label control-label">协调</text>
+  <path d="M 584 772 V 814" class="control" stroke-dasharray="7 6"/>
+  <text x="602" y="806" class="edge-label control-label">构建</text>
+  <path d="M 954 582 V 617" class="control" style="marker-end:none"/>
+  <path d="M 915 617 H 1237" class="control" style="marker-end:none"/>
+  <path d="M 915 617 V 644" class="control"/>
+  <path d="M 1076 617 V 644" class="control"/>
+  <path d="M 1237 617 V 644" class="control"/>
+  <text x="1076" y="606" class="edge-label control-label" text-anchor="middle">恢复</text>
+  <path d="M 1306 541 H 1318 V 706 H 1306" class="traffic"/>
+  <path d="M 1076 814 V 769" class="artifact"/>
+  <text x="1093" y="808" class="edge-label artifact-label">Snapshot 数据块</text>
+  <path d="M 240 878 V 999 H 444" class="artifact"/>
+  <text x="293" y="985" class="edge-label artifact-label">发布</text>
+  <path d="M 744 999 H 1400 V 846 H 1328" class="artifact"/>
+  <text x="1118" y="982" class="edge-label artifact-label">拉取 / 预热</text>
+  <rect x="64" y="160" width="250" height="96" rx="9" fill="#ffffff" stroke="#9bb4ca" stroke-width="1.6"/>
+  <text x="84" y="197" class="title">你的应用</text>
+  <text x="84" y="232" class="note">OpenSandbox SDK</text>
+  <rect x="400" y="160" width="324" height="96" rx="9" fill="#f1f6fe" stroke="#8daedb" stroke-width="1.6"/>
+  <text x="420" y="197" class="title">OpenSandbox Server</text>
+  <text x="420" y="232" class="note">Template + 生命周期 API</text>
+  <rect x="970" y="160" width="406" height="96" rx="9" fill="#eff8f4" stroke="#92bdae" stroke-width="1.6"/>
+  <text x="990" y="197" class="title">OpenSandbox Ingress</text>
+  <text x="990" y="232" class="note">已认证的应用路由</text>
+  <rect x="404" y="500" width="320" height="82" rx="9" fill="#f1f6fe" stroke="#8daedb" stroke-width="1.6"/>
+  <text x="424" y="538" class="title">Fast-Path</text>
+  <text x="424" y="565" class="note">放置 + 直接创建</text>
+  <rect x="112" y="650" width="250" height="122" rx="9" fill="#f7fafe" stroke="#b3c9df" stroke-width="1.6"/>
+  <text x="132" y="686" class="title">Kubernetes API</text>
+  <text x="132" y="721" class="note">Sandbox / Pool</text>
+  <text x="132" y="750" class="note">Template / Snapshot</text>
+  <rect x="444" y="650" width="280" height="122" rx="9" fill="#ffffff" stroke="#b3c9df" stroke-width="1.6"/>
+  <text x="464" y="686" class="title">Reconciler</text>
+  <text x="464" y="721" class="note">生命周期收敛</text>
+  <text x="464" y="750" class="note">Pool 容量</text>
+  <rect x="846" y="500" width="216" height="82" rx="9" fill="#f1f6fe" stroke="#8daedb" stroke-width="1.6"/>
+  <text x="866" y="538" class="title">Fastlet</text>
+  <text x="866" y="565" class="note">原子准入</text>
+  <rect x="1090" y="500" width="216" height="82" rx="9" fill="#eff8f4" stroke="#92bdae" stroke-width="1.6"/>
+  <text x="1110" y="538" class="title">Fastlet Proxy</text>
+  <text x="1110" y="565" class="note">端点路由</text>
+  <rect x="846" y="644" width="138" height="125" rx="7" fill="#eff8f4" stroke="#7fad9c" stroke-width="1.6"/>
+  <text x="915" y="676" class="vm-title" text-anchor="middle">microVM 1</text>
+  <text x="915" y="706" class="vm-note" text-anchor="middle">Firecracker</text>
+  <line x1="860" y1="718" x2="970" y2="718" stroke="#bad7cc"/>
+  <text x="915" y="740" class="vm-note" text-anchor="middle">Guest + 应用</text>
+  <text x="915" y="760" class="vm-note" text-anchor="middle">私有网络</text>
+  <rect x="1007" y="644" width="138" height="125" rx="7" fill="#eff8f4" stroke="#7fad9c" stroke-width="1.6"/>
+  <text x="1076" y="676" class="vm-title" text-anchor="middle">microVM 2</text>
+  <text x="1076" y="706" class="vm-note" text-anchor="middle">Firecracker</text>
+  <line x1="1021" y1="718" x2="1131" y2="718" stroke="#bad7cc"/>
+  <text x="1076" y="740" class="vm-note" text-anchor="middle">Guest + 应用</text>
+  <text x="1076" y="760" class="vm-note" text-anchor="middle">私有网络</text>
+  <rect x="1168" y="644" width="138" height="125" rx="7" fill="#eff8f4" stroke="#7fad9c" stroke-width="1.6"/>
+  <text x="1237" y="676" class="vm-title" text-anchor="middle">microVM N</text>
+  <text x="1237" y="706" class="vm-note" text-anchor="middle">Firecracker</text>
+  <line x1="1182" y1="718" x2="1292" y2="718" stroke="#bad7cc"/>
+  <text x="1237" y="740" class="vm-note" text-anchor="middle">Guest + 应用</text>
+  <text x="1237" y="760" class="vm-note" text-anchor="middle">私有网络</text>
+  <rect x="112" y="814" width="612" height="64" rx="9" fill="#fff9ee" stroke="#d7bc8e" stroke-width="1.6"/>
+  <text x="132" y="843" class="title">SandboxTemplate 构建器</text>
+  <text x="132" y="868" class="note">OCI 镜像 → 初始化后的 guest → Snapshot</text>
+  <rect x="824" y="814" width="504" height="64" rx="9" fill="#fff9ee" stroke="#d7bc8e" stroke-width="1.6"/>
+  <text x="844" y="843" class="title">Snapshot 分发</text>
+  <text x="844" y="868" class="note">P2P / OverlayBD + ublk 按需加载</text>
+  <rect x="444" y="955" width="300" height="88" rx="9" fill="#fff9ee" stroke="#d7bc8e" stroke-width="1.6"/>
+  <text x="464" y="990" class="title">Artifact 存储</text>
+  <text x="464" y="1024" class="note">rootfs + VM 状态 + 内存</text>
+  <text x="770" y="1030" class="subtitle">构建一次，恢复多次。</text>
+  <text x="64" y="1080" class="title">一个预热的 Pod。多个隔离的 microVM。</text>
+  <line x1="815" y1="1073" x2="845" y2="1073" stroke="#2563eb" stroke-width="3"/>
+  <text x="856" y="1080" class="note">生命周期</text>
+  <line x1="991" y1="1073" x2="1021" y2="1073" stroke="#13876c" stroke-width="3"/>
+  <text x="1032" y="1080" class="note">应用流量</text>
+  <line x1="1196" y1="1073" x2="1226" y2="1073" stroke="#af6c16" stroke-width="3"/>
+  <text x="1237" y="1080" class="note">Artifacts</text>
+</svg>

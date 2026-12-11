@@ -1,12 +1,12 @@
 ---
-title: OpenSandbox 安装部署
+title: OpenSandbox 安装部署与使用
 slug: opensandbox-deploy
-description: ''
+description: 'OpenSandbox安装部署与使用'
 category: opensandbox
-order: 100
+order: 2
 draft: false
 ---
-# OpenSandbox 安装部署
+# OpenSandbox 安装部署与使用
 
 部署请参考官方文档：https://github.com/opensandbox-group/OpenSandbox/blob/main/manifests/HELM-DEPLOYMENT.md
 
@@ -30,11 +30,11 @@ License: GNU AGPLv3 <https://www.gnu.org/licenses/agpl-3.0.html>
 Version: RELEASE.2023-11-11T08-14-41Z (go1.21.4 linux/amd64)
 
 Status:         1 Online, 0 Offline. 
-S3-API: http://192.168.232.128:9000  http://172.17.0.1:9000  http://192.168.122.1:9000  http://10.244.0.0:9000  http://127.0.0.1:9000           
+S3-API: http://192.168.232.128:9000  http://172.17.0.1:9000  http://192.168.122.1:9000  http://10.244.0.0:9000  http://127.0.0.1:9000         
 RootUser: minioadmin 
 RootPass: minioadmin 
 
-Console: http://192.168.232.128:9001 http://172.17.0.1:9001 http://192.168.122.1:9001 http://10.244.0.0:9001 http://127.0.0.1:9001     
+Console: http://192.168.232.128:9001 http://172.17.0.1:9001 http://192.168.122.1:9001 http://10.244.0.0:9001 http://127.0.0.1:9001   
 RootUser: minioadmin 
 RootPass: minioadmin 
 
@@ -205,9 +205,11 @@ opensandbox-server-79854f9b7b-rpl2l               1/1     Running   0          2
 ```
 
 ### Fast Sandbox配置
+
 Fast Sandbox不是独立的`runtime.type`，而是在Kubernetes runtime下由 `CompositeSandboxService`分流。
 
 `fastpath_endpoint`这里配置的含义是：告诉OpenSandbox server：Fast Sandbox的FastPath gRPC控制面在哪里。当请求是Fast Sandbox类型时，server通过gRPC调FastPath，提交创建、更新、过期、端点解析、暂停、恢复、快照等操作。文档里`fastpath_endpoint`的默认值是`fast-sandbox-fastpath.opensandbox.svc:9090`，如果当前不是默认值：
+
 ```sh
 postgres@slpc:~$ kubectl exec -n opensandbox-system deploy/opensandbox-server -- cat /etc/opensandbox/config.toml | tail -20
 [runtime]
@@ -237,7 +239,9 @@ fast-sandbox-fastpath         ClusterIP   10.109.77.36    <none>        9090/TCP
 opensandbox-ingress-gateway   ClusterIP   10.110.18.30    <none>        80/TCP     15h
 opensandbox-server            ClusterIP   10.97.246.187   <none>        80/TCP     15h
 ```
+
 需要配置server到FastPath的端点配置：
+
 ```toml
 [server]
 host = "0.0.0.0"
@@ -264,7 +268,9 @@ fastpath_endpoint = "fast-sandbox-fastpath.opensandbox-system.svc:9090"
 image = "sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/egress:release-1.3.0-rc.3"
 mode = "dns+nft"
 ```
+
 执行如下命令：
+
 ```sh
 helm upgrade opensandbox manifests/charts/opensandbox \
   -n opensandbox-system \
@@ -274,10 +280,10 @@ helm upgrade opensandbox manifests/charts/opensandbox \
 kubectl -n opensandbox-system rollout status deploy/opensandbox-server
 ```
 
-
 #### 为ingress配置Fast Sandbox provider/endpoint
 
 1. 创建 shared secure-access key Secret
+
 ```sh
 KEY_ID=a
 KEY_SECRET="$(openssl rand -base64 32 | tr -d '\n')"
@@ -296,6 +302,7 @@ kubectl -n opensandbox-system create secret generic opensandbox-secure-access-ke
 GW_ADDR 换成客户端实际能访问到的 ingress 地址，不要带 http:// 或 https://。你现在 ingress Service 是 ClusterIP，如果只给集群内客户端用，可以用集群内 DNS：`GW_ADDR=opensandbox-ingress-gateway.opensandbox-system.svc.cluster.local`。如果客户端在集群外，需要先通过 NodePort / Ingress / LoadBalancer 暴露，再填那个地址。例如把GW_ADDR换成实际暴露出来的域名或IP:端口，例如：`GW_ADDR=192.168.232.128:31880`。
 
 执行升级：
+
 ```sh
 GW_ADDR=opensandbox-ingress-gateway.opensandbox-system.svc.cluster.local
 
@@ -306,9 +313,11 @@ helm upgrade opensandbox /home/postgres/works/opensource/OpenSandbox/manifests/c
 ```
 
 ### 配置为PostgreSQL数据库
+
 OpenSandbox默认使用SQLite作为数据库，生产环境建议配置为PostgreSQL。
 
 创建：
+
 ```sh
 Host:     192.168.232.128
 Port:     5433
@@ -318,16 +327,18 @@ Password: opensandbox
 ```
 
 创建数据库连接Secret：
+
 ```
 namespace: opensandbox-system
 secret:    opensandbox-postgresql
 ```
 
 opensandbox-server会在数据库中创建如下表：
+
 ```sql
 opensandbox=# \d
             List of relations
- Schema |   Name    | Type  |    Owner    
+ Schema |   Name    | Type  |    Owner  
 --------+-----------+-------+-------------
  public | snapshots | table | opensandbox
  public | templates | table | opensandbox
@@ -357,9 +368,7 @@ opensandbox=# select * from snapshots ;
 
 ```
 
-
 ## 用户使用
-
 
 ### 创建SandboxPool
 
@@ -404,12 +413,15 @@ spec:
 ```
 
 执行`kubectl apply -f sandbox-pool.yaml`后，查看`SandboxPool`：
+
 ```sh
 postgres@slpc:~$ kubectl get sandboxpools.sandbox.fast.io -n opensandbox-dataplane 
 NAME           AGE
 default-pool   4m42s
 ```
+
 查看具体：
+
 ```sh
 postgres@slpc:~$ kubectl -n opensandbox-dataplane get sandboxpool default-pool -o yaml
 apiVersion: sandbox.fast.io/v1alpha2
@@ -490,10 +502,10 @@ status:
   runtimeRevision: sha256:6610dd0d017e30657619ccbca20307c2d309e85cb57619e8057c3cf0bdfea97f
   sandboxes: {}
   summaryObservedAt: "2026-11-26T05:28:44Z"
-
 ```
 
 准备API调用：
+
 ```sh
 kubectl -n opensandbox-system port-forward svc/opensandbox-server 8080:80 >/tmp/osb-pf.log 2>&1 &
 PF_PID=$!
@@ -505,6 +517,7 @@ API=http://127.0.0.1:8080/v1
 ```
 
 创建模板：
+
 ```json
 curl -sS -X POST "$API/templates" \
   -H "OPEN-SANDBOX-API-KEY: $API_KEY" \
@@ -540,6 +553,7 @@ curl -sS -X POST "$API/templates" \
 ```
 
 查看：
+
 ```sh
 kubectl get sandboxtemplates.sandbox.fast.io -A
 NAMESPACE               NAME                                       AGE
@@ -547,6 +561,7 @@ opensandbox-dataplane   tpl-851e0091-9283-453f-bb5a-8f0f7f24e91d   62s
 ```
 
 查看Pool中的runtime类型：
+
 ```sh
 kubectl -n opensandbox-dataplane get sandboxpool default-pool \
   -o jsonpath='{.spec.runtime}{"\n"}'
@@ -557,9 +572,7 @@ Defaulted container "fastlet" out of: fastlet, egress, fastlet-proxy
 UID          PID    PPID  C STIME TTY          TIME CMD
 root           1       0  0 08:30 ?        00:00:09 /workspace/fastlet
 root         215       1  0 09:21 ?        00:00:03 /firecracker --id 64c6852c-5d08-4408-9ac3-09347d79 --start-time-us 110555050692 --start-time-cpu-us 2258 --parent-cpu-time-us 1550 --api-sock /api.sock --log-path /fc.log
-
 ```
-
 
 ### 安装osb cli
 
@@ -579,6 +592,7 @@ opensandbox, version 1.3.0rc3.dev301+ga3d050be6.d20261126
 ```
 
 初始化配置：
+
 ```sh
 osb config init
 osb config set connection.domain localhost:8080
@@ -600,13 +614,10 @@ postgres@slpc:~/.opensandbox$ osb config show -o json
 }
 ```
 
-
-
-
-
 ### 创建沙箱模板
 
 通过osb创建沙箱模板
+
 ```sh
 osb template --help
 Usage: osb template [OPTIONS] [COMMAND] [ARGS]...
@@ -624,6 +635,7 @@ Commands:
 ```
 
 执行：
+
 ```sh
 osb template create \
   --image swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/python:3.12 \
@@ -643,20 +655,24 @@ osb template create \
   "status": "Pending"
 }
 ```
+
 查看当前沙箱模板列表：
+
 ```sh
 osb template list
-                                                                                 Templates                                                                                 
+                                                                                 Templates                                                                               
 ╭──────────────────────────────────────────┬───────────┬─────────────────────────────────────────────┬────────┬─────────────────────────────┬─────────────────────────────╮
 │ TEMPLATE_ID                              │ STATUS    │ IMAGE                                       │ FORMAT │ CREATED_AT                  │ UPDATED_AT                  │
 ├──────────────────────────────────────────┼───────────┼─────────────────────────────────────────────┼────────┼─────────────────────────────┼─────────────────────────────┤
 │ tpl-cf6d119b-4ecb-4559-a662-63e599dce451 │ Building  │ swr.cn-north-4.myhuaweicloud.com/ddn-k8s/d… │ native │ 2026-11-26T08:01:56.021825Z │ 2026-11-26T08:01:56.176498Z │
 │ tpl-c86c778b-cf20-474d-a8a9-93503b65165a │ Succeeded │ sandbox-registry.cn-zhangjiakou.cr.aliyunc… │ native │ 2026-11-26T07:19:41.401575Z │ 2026-11-26T07:20:53.691443Z │
 ```
+
 处在Building状态的模板，表示正在构建中，可以通过osb template get <template_id>查看构建!
+
 ```sh
 osb template get tpl-cf6d119b-4ecb-4559-a662-63e599dce451
-                                       Template Info                                        
+                                       Template Info                                      
 ╭─────────────────┬────────────────────────────────────────────────────────────────────────╮
 │ Key             │ Value                                                                  │
 ├─────────────────┼────────────────────────────────────────────────────────────────────────┤
@@ -686,9 +702,10 @@ osb template get tpl-cf6d119b-4ecb-4559-a662-63e599dce451
 ├─────────────────┼────────────────────────────────────────────────────────────────────────┤
 │ manifest_ref    │ s3://sandbox-images/publish/cf64c34f79dcee80/manifest.json             │
 ╰─────────────────┴────────────────────────────────────────────────────────────────────────╯
-
 ```
+
 此时观察pods，会发现会起一个'Pod'，实际上是在创建Golden Image。
+
 ```sh
 kubectl get pods -n opensandbox-dataplane 
 NAME                                               READY   STATUS      RESTARTS   AGE
@@ -697,8 +714,8 @@ tpl-c86c778b-cf20-474d-a8a9-93503b65165a-build-1   0/1     Completed   0        
 tpl-cf6d119b-4ecb-4559-a662-63e599dce451-build-1   1/1     Running     0          78s
 ```
 
-
 这个目录是一套 Fast Sandbox golden image 制品集，不是普通文件备份。目录名 cf64c34f79dcee80 是构建产物的 content-addressed namespace，manifest.json 是整套制品的元数据和索引。
+
 ```sh
 # 查看对象存储
 postgres@slpc:~/miniodata/sandbox-images/publish$ ls
@@ -710,19 +727,20 @@ manifest.json  memory.snap  rootfs.ext4  SHA256SUMS  vmstate.snap
 
 解释：
 
-| 文件 | 大小 | 含义 |
-| --- | --- | --- |
-| manifest.json | 2.6KB | 整套 golden image 的 manifest：文件 digest、机器规格、内核参数、CPU 兼容性、来源镜像等 |
-| SHA256SUMS | 664B | rootfs.ext4、memory.snap、vmstate.snap 的 SHA-256 校验和 |
-| rootfs.ext4 | 3.0GiB | ext4 根文件系统磁盘镜像，它是一个ext4磁盘镜像 |
-| memory.snap | 512MiB | guest物理内存快照 |
-| vmstate.snap | 14.5KB | Firecracker VM 的虚拟机和设备状态快照 |
+| 文件          | 大小   | 含义                                                                                   |
+| ------------- | ------ | -------------------------------------------------------------------------------------- |
+| manifest.json | 2.6KB  | 整套 golden image 的 manifest：文件 digest、机器规格、内核参数、CPU 兼容性、来源镜像等 |
+| SHA256SUMS    | 664B   | rootfs.ext4、memory.snap、vmstate.snap 的 SHA-256 校验和                               |
+| rootfs.ext4   | 3.0GiB | ext4 根文件系统磁盘镜像，它是一个ext4磁盘镜像                                          |
+| memory.snap   | 512MiB | guest物理内存快照                                                                      |
+| vmstate.snap  | 14.5KB | Firecracker VM 的虚拟机和设备状态快照                                                  |
 
 这套组合就是 Fast Sandbox 的 golden image：创建沙箱时直接恢复内存和 VM 状态，而不是重新 boot 操作系统。
 
 ### 创建沙箱
 
 我们基于沙箱模板创建沙箱，还可以通过镜像或者快照进行创建。
+
 ```sh
 # 创建沙箱
 osb sandbox create \
@@ -740,7 +758,7 @@ osb sandbox create \
 
 # 查看沙箱列表
 osb sandbox list
-                                                                    Sandboxes                                                                    
+                                                                    Sandboxes                                                                  
 ╭──────────────────────────────────────────┬───────────┬──────────────────────────────────────────┬──────────────────────┬──────────────────────╮
 │ ID                                       │ STATUS    │ IMAGE                                    │ CREATED_AT           │ EXPIRES_AT           │
 ├──────────────────────────────────────────┼───────────┼──────────────────────────────────────────┼──────────────────────┼──────────────────────┤
@@ -783,12 +801,13 @@ osb sandbox get "fsb-771f9a58-f3de-4d24-8774-ba723c28be53" -o json
     "poolRef": "default-pool"
   }
 }
-
 ```
+
 查看沙箱列表：
+
 ```sh
 postgres@slpc:~/.opensandbox$ osb sandbox list
-                                                                    Sandboxes                                                                    
+                                                                    Sandboxes                                                                  
 ╭──────────────────────────────────────────┬───────────┬──────────────────────────────────────────┬──────────────────────┬──────────────────────╮
 │ ID                                       │ STATUS    │ IMAGE                                    │ CREATED_AT           │ EXPIRES_AT           │
 ├──────────────────────────────────────────┼───────────┼──────────────────────────────────────────┼──────────────────────┼──────────────────────┤
@@ -801,11 +820,10 @@ UID          PID    PPID  C STIME TTY          TIME CMD
 root           1       0  0 08:30 ?        00:00:09 /workspace/fastlet
 root         215       1  0 09:21 ?        00:00:04 /firecracker --id 64c6852c-5d08-4408-9ac3-09347d79 --start-time-us 110555050692 --start-time-cpu-us 2258 --parent-cpu-time-us 1550 --api-sock /api.sock --log-path /fc.log
 root         271       1  1 09:42 ?        00:00:00 /firecracker --id 2dcd47e8-b627-4803-9170-a29acb0c --start-time-us 111817516511 --start-time-cpu-us 2874 --parent-cpu-time-us 2175 --api-sock /api.sock --log-path /fc.log
-
 ```
 
-
 `osb terminal <sandbox-id>`打开交互式终端：
+
 ```sh
 bash-5.2# uname -a
 Linux sandbox 6.18.36+ #1 SMP PREEMPT_DYNAMIC Wed Jul 29 03:28:15 UTC 2026 x86_64 GNU/Linux
