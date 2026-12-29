@@ -81,7 +81,7 @@ OCI 定义的状态包括 `creating`、`created`、`running`、`paused`、`stopp
 stateDiagram-v2
     [*] --> creating: runc create
     creating --> created: init 阻塞等待 exec.fifo
-    created --> running: runc start（写 exec.fifo）
+    created --> running: runc start 打开 exec.fifo 读端放行 init
     running --> paused: runc pause（cgroup freezer）
     paused --> running: runc resume
     running --> stopped: 主进程退出 / runc kill
@@ -184,11 +184,11 @@ sequenceDiagram
     S->>R: fork/exec `runc create --bundle ... --pid-file init.pid <id>`
     R->>I: 再 fork/exec `/proc/self/exe init` (nsexec 自举)
     I->>I: clone/unshare namespaces, cgroups, mounts, seccomp
-    I->>I: 阻塞读 exec.fifo，等 start 信号
+    I->>I: O_WRONLY 打开 exec.fifo，等 start 读端
     R-->>S: 写 init.pid (host PID)，runc 退出
     Note over S,I: runc 已死，孤儿 init 被 subreaper(shim) 收养
     C->>S: TaskService.Start
-    S->>R: fork/exec `runc start <id>`（写 exec.fifo）
+    S->>R: fork/exec `runc start <id>`（打开 exec.fifo 读端）
     R-->>S: 退出
     I->>I: execve 用户进程（/pause、bash…）
     S-->>C: 事件 TaskStart / 后续 TaskExit（publish-binary）
