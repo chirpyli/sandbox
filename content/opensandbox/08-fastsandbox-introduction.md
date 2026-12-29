@@ -6,17 +6,15 @@ category: opensandbox
 order: 8
 draft: false·
 ---
-
 # Fast Sandbox
 
 Fast Sandbox 是一个运行时后端，将 OpenSandbox 连接到外部的 [fast-sandbox](https://github.com/opensandbox-group/fast-sandbox) 平台。它在预热的 **Fastlet** pod 内提供基于模板的 **Firecracker microVM** 沙箱，从而把每沙箱的 Kubernetes 调度、watch 传播和 kubelet 路径从创建热路径中移除。
 
-
 ## 架构
+
 **Fast Sandbox是构建在Kubernetes之上的高性能Sandbox运行时，基于Firecracker microVM。**
 
 ![image](../assets/opensandbox/system-overview.svg)
-
 
 Fast Sandbox是依赖k8s的，实现中需要fast-sandbox-controller控制器。负责：运行 sandbox.fast.io 的 reconciler/controller，把 CRD 中的期望状态落成现实：模板构建、Fastlet pool、沙箱放置、快照完成等。
 
@@ -24,9 +22,7 @@ Fast Sandbox 将 Firecracker microVM 的虚拟机隔离与快照启动能力带�
 
 Kubernetes 管理资源容量和生命周期期望状态。预热的 **Fastlet Pod** 承载多个 Sandbox，Firecracker 运行时从预先构建的快照恢复每个实例。创建 Sandbox 时直接复用已有容量，无需为每次请求重新调度和启动一个 Kubernetes Pod。
 
-
 设计思想：Kubernetes 负责持久意图（durable intent）；Fastlet 负责原子准入（atomic admission）。
-
 
 ## 部署拓扑
 
@@ -57,13 +53,13 @@ flowchart LR
 
 ### 部署单元
 
-| 单元 | 可用性 | 职责 |
-|---|---|---|
-| Fast-Path Server | 多活 Deployment | gRPC API、幂等创建、本地 Registry、Top-K 放置、路由凭据 |
-| Sandbox 和池 Reconciler | Leader 选举的 Deployment | 声明式生命周期、池扩缩容与排空、恢复、状态投影 |
-| Sandbox Proxy | 多活 Deployment | 经过认证的透明 HTTP 与流式代理 |
-| Fastlet Pod | 池管理的 Pod | 原子准入、Runtime/网络/Infra 编排、本地 Fastlet Proxy |
-| NodeJanitor | 每节点 DaemonSet | 执行失联 Fastlet 已无法完成的代际隔离清理 |
+| 单元                    | 可用性                   | 职责                                                    |
+| ----------------------- | ------------------------ | ------------------------------------------------------- |
+| Fast-Path Server        | 多活 Deployment          | gRPC API、幂等创建、本地 Registry、Top-K 放置、路由凭据 |
+| Sandbox 和池 Reconciler | Leader 选举的 Deployment | 声明式生命周期、池扩缩容与排空、恢复、状态投影          |
+| Sandbox Proxy           | 多活 Deployment          | 经过认证的透明 HTTP 与流式代理                          |
+| Fastlet Pod             | 池管理的 Pod             | 原子准入、Runtime/网络/Infra 编排、本地 Fastlet Proxy   |
+| NodeJanitor             | 每节点 DaemonSet         | 执行失联 Fastlet 已无法完成的代际隔离清理               |
 
 一个 `controller` 二进制文件提供三种部署角色：
 
@@ -72,6 +68,7 @@ flowchart LR
 - `--role=all`  开发使用，两者合并。生产环境不建议。
 
 一体化角色不是生产环境的高可用拓扑。
+
 ```sh
 # 开发可以--role=all，生成环境不推荐这么使用
 postgres@slpc:~/works/opensource/fast-sandbox$ kubectl exec -it -n opensandbox-system fast-sandbox-controller-5694d9499b-nhfbw -- ps -ef 
@@ -79,7 +76,9 @@ PID   USER     TIME  COMMAND
     1 root      0:15 ./controller --role=all --metrics-bind-address=:9091 --health-probe-bind-address=:5758 --fastpath-bind-address=:9090 --sandboxtemplate-builder-image=
    20 root      0:00 ps -ef
 ```
-生产环境推荐拆分为controller和fastpath 
+
+生产环境推荐拆分为controller和fastpath
+
 ```sh
 postgres@slpc:~/works/opensource/OpenSandbox$ kubectl exec -it  -n opensandbox-system fast-sandbox-controller-5c598477c4-ccq89 -- ps
 PID   USER     TIME  COMMAND
@@ -90,10 +89,10 @@ postgres@slpc:~/works/opensource/OpenSandbox$ kubectl exec -it  -n opensandbox-s
 PID   USER     TIME  COMMAND
     1 root      0:00 ./controller --role=fastpath --metrics-bind-address=:9091 
    19 root      0:00 ps
-
 ```
 
 安装部署后：
+
 ```sh
 postgres@slpc:~/works/opensource/OpenSandbox$ kubectl get pods -n opensandbox-system 
 NAME                                              READY   STATUS    RESTARTS         AGE
@@ -115,30 +114,24 @@ opensandbox-server-6498585c9b-s9jc8               1/1     Running   9 (7h17m ago
 opensandbox-server-docker-5495fd468f-q49dp        1/1     Running   66 (7h18m ago)   2d21h
 ```
 
-
 ## 动机
+
 Kubernetes运行时的每沙箱路径包含一次API写入、scheduler和watch传播、kubelet reconcile、运行时启动，以及可能的镜像拉取。OpenSandbox已通过BatchSandbox **pool**（`extensions.poolRef`）缓解这一点，它去掉了pod启动，但仍保留K8s API写入和watch传播。对于需要快速供应的 AI agent 和 serverless 工作负载，==fast-sandbox进一步从每沙箱热路径中去掉scheduler/watch/kubelet工作==，同时仍通过同步CRD写入提交持久化意图。其放置是一个内存 Top-K 注册表（先镜像缓存亲和性，再归一化负载，再 stable-hash tiebreak），配合原子 Fastlet admission；运行时通过预热Fastlet pod内的直接containerd socket创建。==K8s保留用于它擅长的事——Fastlet Pod资源核算、集群管理和pool粒度调度==。
 
-
-
 Fast Sandbox 在预热的 **Fastlet** pod 内将众多沙箱作为隔离运行时（container / gVisor / Kata / Firecracker）运行，通过 fast-sandbox 的 gRPC Fast-Path 控制面及其带认证的代理数据面访问。该架构把每沙箱的 K8s scheduler、watch 传播和 kubelet 路径从创建热路径中移除；对于需要快速供应的 AI agent 和 serverless 工作负载，fast-sandbox 进一步从每沙箱热路径中去掉 scheduler/watch/kubelet 工作，同时仍通过同步 CRD 写入提交持久化意图。
-
 
 ## 核心工作原理
 
 FastSandbox由控制面和数据面组成，其中控制面包括如下组件：
+
 - **Fast-Path Server**： gRPC Server，多活Deployment，面向OpenSandbox等，接收OpenSandbox的创建沙箱等请求，并调用Fastlet Pod的Fastlet，创建沙箱。
 - **Fast Sandbox Controller**： FastSandbox控制器，依赖K8S，声明了Sandbox、SandboxPool、SandboxTemplate、SandboxSnapshot等CRD。
-
 
 数据面：
 
 - **Fastlet**：每个 Fastlet Pod 内的 sidecar，接收 Fastlet 发布的路由，再次校验物理隔离与代际，并把请求转发到 Sandbox 的私有 IP。
 
-
 ### 面临的问题
-
-
 
 #### 物理节点资源管理
 
@@ -227,10 +220,10 @@ spec:
   # 手工应用该 sample 时，请保持默认值同步。
   warmImages:
   - alpine:3.19
-
 ```
 
 fast-sandbox会对SandboxPool进行调谐：
+
 ```
 # SandboxPool 协调流程
 
@@ -248,6 +241,7 @@ Pool 控制器不负责单个 Sandbox 的放置，而是维持“可接收新实
 #### 沙箱调度问题
 
 创建沙箱时会面临一个问题，在哪个节点创建沙箱？具体一点，就是在SandboxPool中的哪个Pod创建沙箱？调度时需要考虑哪些点：
+
 - 资源是否满足，负载情况
 - 节点亲和性，优先选择已有镜像的节点
 
@@ -281,10 +275,12 @@ func (o *Orchestrator) FastPathCandidatesMatching(sandbox *apiv1alpha2.Sandbox, 
 `CandidateRequest`：描述一次放置的硬性要求与排序偏好，包括SandboxPool名称，Image，Runtime，资源需求等。
 
 `TopK(request CandidateRequest, k int)`函数，根据请求，返回至多k个后续fastlet节点（Pod）。
+
 - 对每个节点施加硬过滤（身份、就绪、新鲜度、容量、runtime/profile/能力），只保留真的可用的候选。
 - 对剩余候选排序：判断节点是否已有请求镜像的本地缓存，镜像命中优先，其次主导资源负载桶。排序：镜像命中 → 负载桶 → server seed → 请求稳定键
 
 沙箱调度时，需要知晓每个fastlet节点信息，对此需要维护一个注册表`InMemoryRegistry`。对此，需要通过心跳周期性等方式获取fastlet节点信息，每次心跳并不获取全部节点信息，而是指选择一部分，降低对业务的影响。具体源码参见`fastletcontrol`模块。因为内存缓存中的信息滞后与fastlet，所以最终沙箱调度到fastlet时，可能并不能满足沙箱创建条件，需要由fastlet原子准入兜底，此时需要重新进行沙箱调度，再调度到其他fastlet节点。（此种情况发生的概率较低，这也是内存注册表存在的意义，在沙箱创建的关键路径上，不要同步请求fastlet节点信息，交给后台异步进行维护）。
+
 ```go
 // InMemoryRegistry 是单个控制面副本的调度缓存，不持久化、不做跨副本复制。每个副本
 // 独立收敛到同一份 Kubernetes 与 Fastlet 事实，因此无需分布式锁；代价是瞬时视图
@@ -301,7 +297,9 @@ type fastletSlot struct {
 	info FastletInfo
 }
 ```
+
 这个注册表中是每个fastlet节点信息及资源占用情况等。这个信息是后台会异步的进行心跳同步。是供调度使用的缓存视图，滞后于fastlet的真实状态。
+
 ```go
 type FastletInfo struct {
 	ID        FastletID
@@ -360,15 +358,17 @@ type FastletInfo struct {
 }
 ```
 
-
-
 ### 控制面
+
 控制面包括如下组件：
+
 - fastpath server：负责响应上层OpenSandbox发送的创建沙箱等请求的gRPC Server
 - fast-sandbox-controller： 负责管理沙箱池等自定义资源的controller
 
 #### Fast-Path Server
+
 fast-path server是一个gRPC Server，负责接收上层OpenSandbox发送的创建沙箱等请求，并调用Fastlet Pod的Fastlet，创建沙箱。
+
 ```go
 type Server struct {
 	K8sClient client.Client
@@ -380,7 +380,9 @@ type Server struct {
   // ...
 }
 ```
+
 具体rpc服务接口如下。核心是提供沙箱生命周期具体实现，例如创建/暂停/恢复/删除沙箱，沙箱快照的创建/删除等实现。
+
 ```go
 service FastPathService {
   rpc CreateRootfsSandbox(CreateRootfsSandboxRequest) returns (CreateSandboxResponse);
@@ -420,6 +422,7 @@ service FastPathService {
 ```
 
 很多具体的沙箱任务还是由fastlet去完成的，因此需要有fast-path server去调用fastlet去完成沙箱的创建等任务。`Server.Orchestrator`相当于是fastlet的客户端，去向fastlet发起请求。
+
 ```go
 // FastletClient 是编排器发起 Fastlet 节点 RPC 的契约；目标节点由调用方传入的 Pod IP 指定。
 type FastletClient interface {
@@ -440,15 +443,13 @@ type FastletClient interface {
 }
 ```
 
-
-
-
 ##### 沙箱创建
+
 沙箱创建核心处理过程：
+
 - 参数校验，确保创建沙箱请求中`request.Image`与`request.PoolRef`不同时为空
 - 通过请求中的`request.PoolRef`获取`SandboxPool`
 - 
-
 
 ```go
 // createSandbox 执行完整的创建状态机：校验请求、解析 Pool 与资源、持久化 intent、
@@ -593,21 +594,16 @@ func (s *Server) createSandbox(ctx context.Context, request *fastpathv2.CreateSa
 }
 ```
 
-
 ##### 沙箱暂停
-
-
 
 ##### 沙箱恢复
 
-
-
 ##### 沙箱快照
-
 
 #### Fast Sandbox Controller
 
 fastsandbox控制器，负责调谐如下CRD：
+
 - SandboxPool
 - SandboxTemplate
 - Sandbox
@@ -616,6 +612,7 @@ fastsandbox控制器，负责调谐如下CRD：
 需要注意的是，在fastsandbox中，沙箱的元数据信息是保存在k8s的etcd中的，并不是外部PostgreSQL数据库，外部数据库中保存的是快照以及模板数据。
 
 ##### SandboxPool
+
 首先创建沙箱池，构建沙箱运行所需的fastlet节点资源Pod。
 
 ```mermaid
@@ -635,21 +632,15 @@ flowchart LR
 
 ##### SandboxTemplate
 
-
 ##### Sandbox
 
-
 ##### SandboxSnapshot
-
 
 ### 数据面
 
 fastlet-proxy
 
-
-
 ## Fastlet Pod
-
 
 ```mermaid
 flowchart TB
@@ -673,9 +664,8 @@ flowchart TB
 
 Fastlet Pod UID是物理所有权隔离。重用Pod名称永远不会使旧的Runtime或路由重新有效。
 
-
-
 我们查看一个具体的沙箱示例：
+
 ```sh
 postgres@slpc:~/works/opensource/OpenSandbox$ kubectl get sandboxes.sandbox.fast.io -A
 NAMESPACE               NAME                                       AGE
@@ -747,12 +737,13 @@ Status:
     Last Transition Time:  2026-12-03T09:19:15Z
     State:                 Ready
 Events:                    <none>
-
 ```
+
 继续创建一个沙箱:
+
 ```sh
 postgres@slpc:~/works/opensource/OpenSandbox$ osb sandbox list
-                                                                    Sandboxes                                                                    
+                                                                    Sandboxes                                                                  
 ╭──────────────────────────────────────────┬───────────┬──────────────────────────────────────────┬──────────────────────┬──────────────────────╮
 │ ID                                       │ STATUS    │ IMAGE                                    │ CREATED_AT           │ EXPIRES_AT           │
 ├──────────────────────────────────────────┼───────────┼──────────────────────────────────────────┼──────────────────────┼──────────────────────┤
@@ -771,14 +762,8 @@ UID          PID    PPID  C STIME TTY          TIME CMD
 root           1       0  0 01:16 ?        00:00:33 /workspace/fastlet
 root          38       1  0 09:19 ?        00:00:02 /firecracker --id ea4bc5cf-c
 root         115       1  1 09:30 ?        00:00:00 /firecracker --id 8c2fd5fe-4
-
 ```
-
-
-
 
 ## NodeJanitor
 
 `NodeJanitor`运行在受信节点上，清理孤儿containerd资源、网络命名空间和规则、Infra实例状态以及残留的Runtime进程。它在删除前会重新执行Kubernetes所有权检查和孤儿资源存留时长检查。
-
-

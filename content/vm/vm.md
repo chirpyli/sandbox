@@ -1,5 +1,5 @@
 ---
-title: 虚拟化
+title: 内存虚拟化
 slug: vm
 description: 解析内存虚拟化中的地址转换链路，以及 Dragonball 与 Kata 的内存分配方式。
 category: vm
@@ -7,9 +7,7 @@ order: 100
 draft: false
 ---
 
-### 虚拟化
-
-#### 内存虚拟化
+### 内存虚拟化
 
 guest OS的"物理内存"本质就是宿主OS上的普通内存——由宿主内核分配、由VMM进程持有。虚拟机并没有一块"专属硬件内存"（机密计算场景除外）。guest看到的"物理内存"，在宿主侧只是 VMM 进程虚拟地址空间里的一段 mmap，背后是宿主的物理页。
 
