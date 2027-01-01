@@ -9,7 +9,7 @@ draft: false
 
 # runc pause 与 resume
 
-`runc pause` 与 `runc resume` 用来整体冻结/恢复容器内所有进程，对应 OCI 生命周期的 `paused` 状态。它本身不实现冻结逻辑，而是调用 Linux 内核的 **cgroup freezer** 机制（详见 [runc 介绍](01-runc-introduction.md) 中对 cgroup freezer 的说明）。
+`runc pause` 与 `runc resume` 用来整体冻结/恢复容器内所有进程，对应 OCI 生命周期的 `paused` 状态。它本身不实现冻结逻辑，而是调用 Linux 内核的 **cgroup freezer** 机制。
 
 ## 命令用法
 

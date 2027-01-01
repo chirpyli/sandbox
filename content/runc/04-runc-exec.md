@@ -6,7 +6,6 @@ category: runc
 order: 4
 draft: false
 ---
-
 # runc exec
 
 `runc exec` 在**已经运行**的容器内启动一个新进程，使其加入该容器的 namespaces、cgroup 以及安全策略上下文。它是 `docker exec`、`podman exec`、`kubectl exec`（经 containerd shim）背后的底层动作。
@@ -20,19 +19,19 @@ runc exec [options] -p process.json <container-id>
 
 常用选项：
 
-| 选项 | 作用 |
-|---|---|
-| `--cwd <path>` | 在容器内切换工作目录 |
-| `-e`, `--env <name>=<value>` | 设置环境变量，可重复 |
-| `-u`, `--user <uid>[:<gid>]` | 以指定用户/组运行 |
-| `-g`, `--additional-gids <gid>` | 附加组，可重复 |
-| `-t`, `--tty` | 分配伪终端 |
-| `-d`, `--detach` | 不等待 exec 进程结束 |
-| `--pid-file <path>` | 记录 exec 进程的 host PID |
-| `-p`, `--process <file>` | 用 OCI `process.json` 描述进程参数，替代命令行选项 |
-| `--cap <cap>`、`--no-new-privs`、`--apparmor <profile>`、`--process-label <label>` | 覆盖 capabilities、no_new_privileges 与 LSM 标签 |
-| `--cgroup <path>` | 把进程放入容器 cgroup 下的子 cgroup |
-| `--ignore-paused` | 允许在 paused 容器中 exec（默认报错，需 resume 才能完成） |
+| 选项                                                                                       | 作用                                                      |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `--cwd <path>`                                                                           | 在容器内切换工作目录                                      |
+| `-e`, `--env <name>=<value>`                                                           | 设置环境变量，可重复                                      |
+| `-u`, `--user <uid>[:<gid>]`                                                           | 以指定用户/组运行                                         |
+| `-g`, `--additional-gids <gid>`                                                        | 附加组，可重复                                            |
+| `-t`, `--tty`                                                                          | 分配伪终端                                                |
+| `-d`, `--detach`                                                                       | 不等待 exec 进程结束                                      |
+| `--pid-file <path>`                                                                      | 记录 exec 进程的 host PID                                 |
+| `-p`, `--process <file>`                                                               | 用 OCI `process.json` 描述进程参数，替代命令行选项      |
+| `--cap <cap>`、`--no-new-privs`、`--apparmor <profile>`、`--process-label <label>` | 覆盖 capabilities、no_new_privileges 与 LSM 标签          |
+| `--cgroup <path>`                                                                        | 把进程放入容器 cgroup 下的子 cgroup                       |
+| `--ignore-paused`                                                                        | 允许在 paused 容器中 exec（默认报错，需 resume 才能完成） |
 
 ## 执行过程
 
@@ -54,11 +53,14 @@ flowchart TD
 ## 示例
 
 准备`OCI bundle`的rootfs与状态根目录
+
 ```bash
-mkdir -p /tmp/runc-root/mybox
+mkdir -p /tmp/busybox/rootfs
 docker export $(docker create busybox) | tar -C /tmp/busybox/rootfs -xf -
 ```
+
 修改`config.json`:
+
 ```json
 {
         "ociVersion": "1.2.1",
@@ -79,7 +81,9 @@ docker export $(docker create busybox) | tar -C /tmp/busybox/rootfs -xf -
                 "cwd": "/", // 指定进程的当前工作目录current working directory. "/" 指容器 rootfs 的根目录，不是宿主机的 /。可以理解为进程 execve 之前先执行了容器内的 cd /。
 // ...
 ```
+
 创建容器：
+
 ```sh
 root@slpc:/tmp/busybox# runc --root /tmp/runc-root run -d --keep --pid-file /tmp/mybox.pid mybox
 root@slpc:/tmp/busybox# runc --root /tmp/runc-root state mybox
@@ -94,13 +98,17 @@ root@slpc:/tmp/busybox# runc --root /tmp/runc-root state mybox
   "owner": ""
 }
 ```
+
 在容器内运行单条命令
+
 ```sh
 root@slpc:/tmp/busybox#runc --root /tmp/runc-root exec mybox sh -c 'echo hello; id''
 hello
 uid=0(root) gid=0(root)
 ```
+
 交互式 shell
+
 ```sh
 root@slpc:/tmp/busybox# runc --root /tmp/runc-root exec -t -u 1000:1000 --cwd /tmp   mybox sh
 /tmp $ pwd
@@ -112,7 +120,9 @@ PID   USER     TIME  COMMAND
    13 1000      0:00 sh
    19 1000      0:00 ps
 ```
+
 用 OCI process.json 指定完整进程配置，编辑`process.json`：
+
 ```json
 {
   "terminal": false,
@@ -122,10 +132,11 @@ PID   USER     TIME  COMMAND
   "cwd": "/"
 }
 ```
+
 执行命令：
+
 ```sh
 root@slpc:/tmp/busybox# runc --root /tmp/runc-root exec -p process.json mybox
 hello
 uid=0(root) gid=0(root)x
 ```
-
